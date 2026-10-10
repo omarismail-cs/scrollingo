@@ -234,20 +234,20 @@
     .act.save { color: #2f45c4; }
 
     /* On-page indicator */
-    .pill { position: fixed; left: 0; top: 0; z-index: 2147483646; touch-action: none; user-select: none; display: flex; align-items: center; gap: 6px;
-      background: #191c2e; color: #fafaf7; border-radius: 999px; padding: 4px 10px 4px 7px; font-size: 11.5px; font-weight: 550;
+    .pill { position: fixed; left: 0; top: 0; z-index: 2147483646; touch-action: none; user-select: none; display: flex; align-items: center; gap: 7px;
+      background: #191c2e; color: #fafaf7; border-radius: 999px; padding: 6px 12px 6px 8px; font-size: 12.5px; font-weight: 550;
       box-shadow: 0 6px 18px -6px rgba(25,28,46,.5); animation: rise .15s ease-out; }
     .pill:hover { background: #24283f; }
     .pill.dragging { cursor: grabbing; animation: none; box-shadow: 0 14px 30px -8px rgba(25,28,46,.55); }
     .pill.settling { transition: left .18s ease-out, top .18s ease-out; }
     /* Corner targets shown while dragging the pill */
     .zones { position: fixed; inset: 0; z-index: 2147483645; pointer-events: none; }
-    .zone { position: absolute; width: 140px; height: 40px; border: 1.5px dashed rgba(25,28,46,.25); border-radius: 999px;
+    .zone { position: absolute; width: 156px; height: 46px; border: 1.5px dashed rgba(25,28,46,.25); border-radius: 999px;
       background: rgba(255,255,255,.35); transition: background .12s, border-color .12s; }
     .zone.tl { left: 10px; top: 10px; } .zone.tr { right: 10px; top: 10px; }
     .zone.bl { left: 10px; bottom: 10px; } .zone.br { right: 10px; bottom: 10px; }
     .zone.near { border-color: #191c2e; background: rgba(255,225,77,.45); }
-    .mark { width: 13px; height: 9px; border-radius: 2px; background: #ffe14d; transform: skewX(-12deg); }
+    .mark { width: 16px; height: 11px; border-radius: 3px; background: #ffe14d; transform: skewX(-12deg); }
     .panel .mark { width: 18px; height: 12px; border-radius: 3px; }
     .panel { position: fixed; left: 0; top: 0; z-index: 2147483646; width: 290px; background: #fff;
       border: 1px solid #e3e2db; border-radius: 14px; box-shadow: 0 18px 50px -14px rgba(25,28,46,.45);
@@ -528,7 +528,7 @@
   // corner, or { x, y } as fractions of the window when dropped anywhere else.
   // Shared by every page, so it stays where you put it.
   let dockPos = { corner: 'br' };
-  let pillBox = { w: 124, h: 24 };
+  let pillBox = { w: 140, h: 30 };
   const EDGE = 18;
   const SNAP = 110; // px from a corner that counts as "drop it in the corner"
 

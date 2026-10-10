@@ -21,8 +21,6 @@ chrome.runtime.onInstalled.addListener(async () => {
   chrome.contextMenus.create({ id: 'scrollingo-library', title: 'My library', contexts: ['action'] });
   chrome.contextMenus.create({ id: 'scrollingo-review', title: 'Review my words', contexts: ['action'] });
   await chrome.action.setBadgeText({ text: '' });
-  await chrome.action.setBadgeBackgroundColor({ color: '#ffe14d' });
-  await chrome.action.setBadgeTextColor?.({ color: '#191c2e' });
   await chrome.action.setTitle({ title: 'Turn Scrollingo on for this page' });
 });
 
@@ -37,7 +35,7 @@ chrome.action.onClicked.addListener(async (tab) => {
   }
 });
 
-// The badge belongs to one tab and one page: clear it as soon as the tab starts
+// The dot on the icon belongs to one tab and one page: clear it as soon as the tab starts
 // loading something else. The content script on the new page sets it again if
 // it turns on there.
 chrome.tabs.onUpdated.addListener((tabId, info) => {
@@ -47,8 +45,34 @@ chrome.tabs.onUpdated.addListener((tabId, info) => {
   if (info.url) chrome.tabs.sendMessage(tabId, { action: 'urlChanged' }).catch(() => {});
 });
 
+const ICON_SIZES = [16, 32, 48];
+const ICON_PATHS = Object.fromEntries(ICON_SIZES.map((s) => [s, `icons/icon${s}.png`]));
+let onIcons = null;
+
+/** The toolbar icon with a small yellow dot in the corner, for tabs where Scrollingo is on. */
+function iconsWithDot() {
+  onIcons ??= Promise.all(
+    ICON_SIZES.map(async (size) => {
+      const bitmap = await createImageBitmap(await (await fetch(chrome.runtime.getURL(ICON_PATHS[size]))).blob());
+      const ctx = new OffscreenCanvas(size, size).getContext('2d');
+      ctx.drawImage(bitmap, 0, 0, size, size);
+      const r = size * 0.19;
+      ctx.beginPath();
+      ctx.arc(size - r - size * 0.04, size - r - size * 0.04, r, 0, 2 * Math.PI);
+      ctx.fillStyle = '#ffe14d';
+      ctx.fill();
+      ctx.lineWidth = Math.max(1, size * 0.06);
+      ctx.strokeStyle = '#191c2e';
+      ctx.stroke();
+      return [size, ctx.getImageData(0, 0, size, size)];
+    })
+  ).then(Object.fromEntries);
+  return onIcons;
+}
+
 function showActive(tabId, on) {
-  chrome.action.setBadgeText({ tabId, text: on ? 'on' : '' }).catch(() => {});
+  (on ? iconsWithDot().then((imageData) => chrome.action.setIcon({ tabId, imageData })) : chrome.action.setIcon({ tabId, path: ICON_PATHS }))
+    .catch(() => {});
   chrome.action
     .setTitle({ tabId, title: on ? 'Scrollingo is on for this page. Click to turn it off.' : 'Turn Scrollingo on for this page' })
     .catch(() => {});
