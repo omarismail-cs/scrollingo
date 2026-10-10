@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Scrollingo</title>
+  <link rel="icon" href="icons/icon32.png" />
+  <link rel="stylesheet" href="page.css" />
+  <style>
+    main { max-width: 52rem; margin: 0 auto; padding: 44px 24px 120px; }
+    h1 { font: 600 2rem/1.2 var(--reading); margin-bottom: 6px; }
+    .lead { color: var(--pencil); margin-bottom: 28px; max-width: 36rem; }
+    .head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 24px; }
+    .head .lead { margin-bottom: 0; }
+    .empty { padding: 40px 0; color: var(--pencil); max-width: 30rem; }
+    .empty strong { display: block; color: var(--ink); font-size: 17px; margin-bottom: 4px; }
+
+    /* Library */
+    .add { background: var(--sheet); border: 1px solid var(--rule); border-radius: 12px; padding: 18px; margin-bottom: 28px;
+      display: grid; gap: 10px; }
+    .add .row { display: flex; gap: 10px; }
+    .add .row .field:first-child { flex: 1; }
+    .add textarea { min-height: 160px; resize: vertical; font-family: var(--reading); line-height: 1.6; }
+    .add .actions { display: flex; gap: 10px; justify-content: flex-end; }
+    .docs { list-style: none; border-top: 1px solid var(--rule); }
+    .docs li { display: flex; align-items: baseline; gap: 16px; padding: 14px 2px; border-bottom: 1px solid var(--rule); }
+    .docs a { flex: 1; text-decoration: none; min-width: 0; }
+    .docs a strong { display: block; font: 600 1.15rem/1.35 var(--reading); }
+    .docs a:hover strong { text-decoration: underline; text-decoration-color: var(--marker); text-decoration-thickness: 3px; }
+    .docs small { color: var(--pencil); font-size: 13px; }
+    .docs .del { color: var(--pencil); font-size: 13px; opacity: 0; }
+    .docs li:hover .del, .docs .del:focus-visible { opacity: 1; }
+    .docs .del:hover { color: var(--red); }
+
+    /* Review */
+    .modes { display: inline-flex; background: var(--wash); border-radius: 9px; padding: 3px; }
+    .modes button { padding: 5px 12px; border-radius: 7px; font-size: 13px; font-weight: 550; color: var(--pencil); }
+    .modes button[aria-pressed="true"] { background: var(--sheet); color: var(--ink); box-shadow: 0 1px 2px rgba(25,28,46,.12); }
+    .card { background: var(--sheet); border: 1px solid var(--rule); border-radius: 16px; padding: 40px 36px 28px; min-height: 300px;
+      display: flex; flex-direction: column; }
+    .card .progress { color: var(--pencil); font-size: 13px; margin-bottom: 26px; }
+    .card .prompt { font: 1.45rem/1.6 var(--reading); flex: 1; }
+    .card .prompt.word { font-size: 2.4rem; font-weight: 600; line-height: 1.2; }
+    .card .gap { display: inline-block; min-width: 4.5em; border-bottom: 2px solid var(--ink); }
+    .card .clue { color: var(--pencil); margin-top: 14px; }
+    .card .ctx { color: var(--pencil); font: 1.05rem/1.6 var(--reading); margin-top: 14px; }
+    mark { background: var(--marker-soft); color: inherit; border-radius: 2px; padding: 0 2px; }
+    .card .answer { margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--rule); }
+    .card .answer .w { font-size: 1.5rem; font-weight: 650; }
+    .card .answer .t { color: var(--pencil); font-size: 1.1rem; }
+    .card .controls { margin-top: 28px; display: flex; gap: 10px; flex-wrap: wrap; }
+    .grade { flex: 1; min-width: 110px; border: 1px solid var(--rule); border-radius: 10px; padding: 9px 10px; background: var(--sheet);
+      font-weight: 600; text-align: center; }
+    .grade small { display: block; font-weight: 400; color: var(--pencil); font-size: 12px; }
+    .grade:hover { background: var(--wash); }
+    .grade.again { color: var(--red); }
+    .grade.good { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+    .grade.good small { color: #c9cbd6; }
+    .grade.good:hover { background: var(--blue); border-color: var(--blue); }
+    .keys { color: var(--pencil); font-size: 12px; margin-top: 12px; text-align: center; }
+    kbd { font: inherit; font-size: 12px; background: var(--wash); border: 1px solid var(--rule); border-radius: 4px; padding: 0 5px; }
+
+    /* Words */
+    .tools { display: flex; gap: 10px; }
+    .tools .field { width: 220px; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th { text-align: left; font-weight: 600; color: var(--pencil); font-size: 13px; padding: 8px 10px; border-bottom: 1px solid var(--rule); }
+    td { padding: 10px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+    td.word { font-weight: 650; font-size: 15px; white-space: nowrap; }
+    td.word small { display: block; font-weight: 400; color: var(--pencil); font-size: 12px; }
+    td .tr { width: 100%; min-width: 120px; border: 1px solid transparent; border-radius: 6px; padding: 3px 6px; margin: -4px -7px; background: none; }
+    td .tr:hover { border-color: var(--rule); }
+    td .tr:focus { border-color: var(--rule); background: var(--sheet); outline: 2px solid var(--blue); }
+    td.ctx { color: var(--pencil); font-family: var(--reading); max-width: 22rem; }
+    td.when { color: var(--pencil); white-space: nowrap; }
+    td.when.due { color: var(--ink); font-weight: 600; }
+    td .del { color: var(--pencil); padding: 0 4px; font-size: 16px; line-height: 1; }
+    td .del:hover { color: var(--red); }
+    [dir="auto"] { unicode-bidi: plaintext; }
+  </style>
+</head>
+<body>
+  <header class="bar">
+    <a class="logo" href="#library"><img src="icons/logo-dark.png" alt="Scrollingo" /></a>
+    <nav>
+      <a href="#library" data-view="library">Library</a>
+      <a href="#review" data-view="review">Review<span class="due" id="due-badge" hidden></span></a>
+      <a href="#words" data-view="words">Words</a>
+    </nav>
+    <span class="spacer"></span>
+    <a class="quiet" href="settings.html">Settings</a>
+  </header>
+  <main id="main"></main>
+  <script src="shared.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

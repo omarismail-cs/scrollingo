@@ -1,0 +1,21 @@
+/* Painted with the CSS Custom Highlight API, so page text is never modified. */
+::highlight(scrollingo-hover) {
+  background-color: rgba(25, 28, 46, 0.08);
+}
+/* Words already in your list, like a highlighter pen */
+::highlight(scrollingo-saved) {
+  background-color: #fff4b0;
+  color: inherit;
+}
+::highlight(scrollingo-active) {
+  background-color: #ffe14d;
+  color: #191c2e;
+}
+
+#scrollingo-host {
+  all: initial;
+  position: fixed;
+  z-index: 2147483647;
+  top: 0;
+  left: 0;
+}

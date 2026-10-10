@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Scrollingo settings</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: #fafaf7; color: #191c2e; font: 15px/1.5 ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      -webkit-font-smoothing: antialiased; }
+    main { max-width: 560px; margin: 0 auto; padding: 48px 20px 80px; }
+    img { height: 24px; display: block; margin-bottom: 36px; }
+    h1 { font: 600 30px/1.2 Georgia, 'Times New Roman', serif; margin-bottom: 8px; }
+    .lead { color: #646879; margin-bottom: 32px; }
+    .status { display: flex; align-items: center; gap: 14px; padding: 16px 18px; background: #fff; border: 1px solid #e3e2db;
+      border-radius: 12px; margin-bottom: 32px; }
+    .status .mark { width: 22px; height: 14px; border-radius: 3px; background: #e3e2db; transform: skewX(-12deg); flex-shrink: 0; }
+    .status.on .mark { background: #ffe14d; }
+    .status p { flex: 1; }
+    .status small { display: block; color: #646879; font-size: 13px; }
+    h2 { font-size: 15px; font-weight: 650; margin: 28px 0 6px; }
+    .row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 0; border-bottom: 1px solid #e3e2db; }
+    .row small { display: block; color: #646879; font-size: 13px; }
+    select, input[type=url] { font: inherit; border: 1px solid #e3e2db; border-radius: 7px; padding: 6px 9px; background: #fff; color: inherit; }
+    input[type=url] { width: 240px; }
+    select:focus, input:focus { outline: 2px solid #2f45c4; outline-offset: 1px; }
+    .switch { position: relative; width: 40px; height: 23px; flex-shrink: 0; }
+    .switch input { position: absolute; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+    .switch span { position: absolute; inset: 0; border-radius: 99px; background: #e3e2db; transition: background .15s; pointer-events: none; }
+    .switch span::after { content: ''; position: absolute; top: 3px; left: 3px; width: 17px; height: 17px; border-radius: 50%;
+      background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.2); transition: transform .15s; }
+    .switch input:checked + span { background: #191c2e; }
+    .switch input:checked + span::after { transform: translateX(17px); }
+    .switch input:focus-visible + span { outline: 2px solid #2f45c4; outline-offset: 2px; }
+    button { font: inherit; cursor: pointer; border: 0; border-radius: 8px; padding: 8px 14px; font-weight: 600; }
+    .dark { background: #191c2e; color: #fafaf7; }
+    .dark:hover { background: #2f45c4; }
+    .plain { background: #fff; border: 1px solid #e3e2db; color: #191c2e; }
+    .plain:hover { background: #f1f1ec; }
+    .actions { display: flex; gap: 10px; margin-top: 18px; }
+    kbd { font: inherit; font-size: 13px; background: #f1f1ec; border: 1px solid #e3e2db; border-radius: 4px; padding: 0 5px; }
+  </style>
+</head>
+<body>
+  <main>
+    <img src="icons/logo-dark.png" alt="Scrollingo" />
+    <h1>Settings</h1>
+    <p class="lead">Click the Scrollingo icon in your toolbar, or press <kbd>Alt</kbd>+<kbd>S</kbd>, to turn it on for the page you’re on.</p>
+
+    <div class="status" id="status">
+      <span class="mark"></span>
+      <p><strong id="status-title">On for one page at a time</strong><small id="status-sub">Click the Scrollingo icon to turn it on for the page you’re on. It turns off when you leave.</small></p>
+      <button class="dark" id="toggle">Turn on everywhere</button>
+    </div>
+
+    <h2>Translating</h2>
+    <label class="row">
+      <span>Translate into</span>
+      <select id="target-lang"></select>
+    </label>
+    <div class="row">
+      <label for="auto-save">Save every word I look up<small>Each one becomes a flashcard. You can undo it from the bubble.</small></label>
+      <span class="switch"><input type="checkbox" id="auto-save" /><span></span></span>
+    </div>
+    <div class="row">
+      <label for="auto-speak">Read words aloud<small>Uses your computer’s built-in voices.</small></label>
+      <span class="switch"><input type="checkbox" id="auto-speak" /><span></span></span>
+    </div>
+
+    <h2>Your words</h2>
+    <div class="row">
+      <span><strong id="vocab-count">0</strong> saved, <strong id="due-count">0</strong> ready to review</span>
+    </div>
+    <div class="actions">
+      <button class="dark" id="open-review">Review flashcards</button>
+      <button class="plain" id="open-vocab">See all words</button>
+    </div>
+
+    <h2>Web app (optional)</h2>
+    <label class="row">
+      <span>Address<small>Everything works without it. If you also run the Next.js app, words sync while it’s open.</small></span>
+      <input type="url" id="app-url" placeholder="http://localhost:3000" />
+    </label>
+  </main>
+  <script src="shared.js"></script>
+  <script src="settings.js"></script>
+</body>
+</html>
