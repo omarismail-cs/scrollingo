@@ -1,105 +1,104 @@
 # Scrollingo
 
-A Readlang-style language-learning app: read real texts in the language you're
-learning, click any word (or drag across a phrase) to translate it, save the
-words you don't know, and review them as spaced-repetition flashcards.
+Learn a language by reading what you actually care about. Click any word on any
+website to translate it, and every word you look up becomes a flashcard.
 
-The **Chrome extension** (`extension/`) is the whole product on its own: click
-to translate on any website, a distraction-free reader, your library, word list
-and flashcard review all live inside it, so nothing needs to run on localhost.
+![Clicking a word on a Spanish article shows its translation](docs/translate.png)
 
-There's also an optional **web app** (`app/`, Next.js) with the same reader,
-word list and flashcards; words sync between the two while it's open.
+Scrollingo is a Chrome extension (`extension/`). There's also an optional
+Next.js web app (`app/`) with the same reader, word list and flashcards.
 
 ## Install the extension
 
 1. Open `chrome://extensions` and turn on **Developer mode**.
-2. Click **Load unpacked** and pick the `extension/` folder. After pulling new
-   code, press the reload button on the extension's card and refresh open tabs.
-3. Pin Scrollingo to the toolbar, then **click its icon** (or press
-   <kbd>Alt</kbd>+<kbd>S</kbd>) to turn it on for the page you're on. Other tabs
-   stay off, and it turns off when you go to another page. The icon shows an "on"
-   badge on that tab and the page gets a small "Scrollingo is on" pill in the
-   corner. To have it on for every page, use "Turn on everywhere" in Settings.
+2. Click **Load unpacked** and pick the `extension/` folder.
+3. Pin Scrollingo to the toolbar.
 
-Click a word to translate it; drag across words for a phrase; Alt+click a link to
-translate it instead of opening it. Every lookup is saved (undo with the
-"✓ Saved" button), and the spot you looked it up is highlighted.
+After pulling new code, press reload on the extension's card and refresh any
+open tabs.
 
-Drag the pill anywhere on the page. Drop it near a corner and it snaps there;
-the position is remembered on every page.
+## Using it
 
-Click the pill for **Read this page in Scrollingo** (also on the right-click
-menu): the article text opens in Scrollingo's own reader tab, without menus or
-ads, and words there translate and save the same way. It's kept in your
-**Library** (the pill's "Library" link, or right-click the icon, then "My
-library"), next to **Review** for flashcards and **Words** for everything you've
-saved. Settings live on the extension's options page (right-click the icon, then
-Options, or "Settings" in the pill).
+Click the toolbar icon (or press <kbd>Alt</kbd>+<kbd>S</kbd>) to turn Scrollingo
+on for the page you're on. A small "Scrollingo is on" pill appears in the
+corner. It turns off when you leave the page; to keep it on everywhere, use
+**Turn on everywhere** in Settings.
 
-**Syncing with the optional web app:** keep it running in the same browser.
-Words saved with the extension are merged into the app, and edits or deletions in
-the app flow back. If the app isn't at `http://localhost:3000`, change the
-address in Settings.
+- **Click a word** to translate it. **Drag across words** for a phrase.
+  **Alt+click** a link to translate it instead of opening it.
+- Every lookup is saved with its sentence and highlighted on the page. Undo
+  with the "✓ Saved" button.
+- Drag the pill anywhere. Near a corner it snaps there, and the position is
+  remembered.
 
-## Run the web app (optional)
+### Reader
+
+Click the pill, then **Read this page in Scrollingo** (also on the right-click
+menu). The article opens in a clean reader tab without menus or ads, and is kept
+in your **Library**.
+
+![The same article in Scrollingo's reader](docs/reader.png)
+
+### Review
+
+Saved words come back as spaced-repetition flashcards (SM-2), graded Again /
+Hard / Good / Easy. "Fill the gap" shows the sentence you found the word in with
+the word blanked out; "Show the word" is a classic front/back card. **Words**
+lists everything you've saved, with search, inline editing and CSV export.
+
+![A fill-the-gap flashcard](docs/review.png)
+
+Library, Review and Words are on the right-click menu of the toolbar icon and in
+the pill's panel. Everything is stored in the browser; there are no accounts.
+
+## Web app (optional)
 
 ```bash
 npm install
-npm run dev        # http://localhost:3000
+npm run dev
 ```
 
-`npm run build && npm start` for a production build, `npm run lint` to lint.
+Then open http://localhost:3000. It has its own reader (paste a text, import a
+page by URL, or try a sample), vocabulary list and flashcards, stored in
+localStorage.
 
-### Features
+While the app is open in the same browser as the extension, words sync both
+ways. If the app isn't at `http://localhost:3000`, change the address in the
+extension's Settings.
 
-- **Reader**: paste a text, import a web page by URL, or try a sample. Click a
-  word to translate it, drag across words for a phrase. The spot you saved a
-  word from is highlighted. Pick between dictionary alternatives before
-  saving. Optional auto-speak (browser text-to-speech).
-- **Vocabulary**: search, sort, edit translations inline, delete, export to CSV
-  (importable into Anki).
-- **Flashcards**: SM-2 spaced repetition with Again / Hard / Good / Easy
-  (keys 1–4, space to reveal). "Fill the gap" mode shows the sentence you saved
-  the word from with the word blanked out, like Readlang's context cards;
-  "Word → meaning" is the classic front/back card. Cards you miss come back in
-  the same session.
-
-Everything is stored in the browser (localStorage); there are no accounts.
+`npm run build && npm start` makes a production build; `npm run lint` lints.
 
 ## How translation works
 
-`app/api/translate` (and the extension's service worker) use Google Translate's
-free public endpoint, with MyMemory as a fallback. Both are unofficial/free tiers
-and rate-limit heavy use. For production, swap in a keyed API (Google Cloud
-Translation, DeepL) in `app/api/translate/route.ts` and `extension/background.js`.
+The extension's service worker and `app/api/translate` call Google Translate's
+free public endpoint, with MyMemory as a fallback. Both are unofficial free
+tiers and rate-limit heavy use. For production, swap in a keyed API (Google
+Cloud Translation, DeepL) in `extension/background.js` and
+`app/api/translate/route.ts`.
 
-Single words are often mis-detected, so the reader detects a document's language
-once from its opening text, and the extension uses the page's `<html lang>` (or
-detects it from the first sentence you click in).
+Single words are often mis-detected, so the language is detected once per
+document: from the page's `<html lang>` or the first sentence you click in the
+extension, and from the opening text in the web app.
 
 ## Project layout
 
 ```
-app/
-  api/translate/   translation proxy (Google → MyMemory fallback)
-  api/extract/     "import from URL" text extraction
-  reader/  vocabulary/  flashcards/
-components/        TextReader, TranslationPopup, ImportDialog, Navigation,
-                   StoreHydrator, ExtensionBridge (app ↔ extension sync)
-lib/
-  store.ts         zustand store, persisted to localStorage
-  srs.ts           SM-2 scheduling
-  text.ts          tokenising, sentence extraction, cloze blanks
-  translate.ts     client for api/translate, with a cache
-  languages.ts     supported languages + TTS voices
-  tts.ts           browser text-to-speech
-  samples.ts       sample texts for the reader
 extension/
   manifest.json  background.js  shared.js
-  content.css  page.css  icons/
   content.js     click-to-translate, the pill, page extraction
   app.html/js    library, review and words
   reader.html/js the distraction-free reader
   settings.html/js
+app/
+  api/translate/ translation proxy (Google, then MyMemory)
+  api/extract/   "import from URL" text extraction
+  reader/  vocabulary/  flashcards/
+components/      TextReader, TranslationPopup, ImportDialog, Navigation,
+                 ExtensionBridge (app and extension sync)
+lib/
+  store.ts       zustand store, persisted to localStorage
+  srs.ts         SM-2 scheduling
+  text.ts        tokenising, sentence extraction, cloze blanks
+  translate.ts   client for api/translate, with a cache
+  languages.ts   supported languages and TTS voices
 ```
