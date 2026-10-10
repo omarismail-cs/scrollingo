@@ -97,6 +97,18 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       .catch((err) => sendResponse({ error: err.message }));
     return true;
   }
+  if (msg.action === 'speak') {
+    azureSpeak(msg.text, msg.lang, msg.voice)
+      .then((audio) => sendResponse({ audio }))
+      .catch((err) => sendResponse({ error: err.message }));
+    return true;
+  }
+  if (msg.action === 'voices') {
+    azureVoices(msg.lang)
+      .then((voices) => sendResponse({ voices }))
+      .catch((err) => sendResponse({ error: err.message }));
+    return true;
+  }
   if (msg.action === 'activeChanged' && sender.tab?.id) showActive(sender.tab.id, !!msg.active);
   if (msg.action === 'openApp') openApp(msg.path || '/');
   if (msg.action === 'openSettings') chrome.runtime.openOptionsPage();
@@ -167,6 +179,72 @@ async function myMemory(text, targetLang, sourceLang) {
     sourceLang: String(data.responseData.detectedLanguage || sourceLang).split('-')[0],
     targetLang,
   };
+}
+
+// ── Speech (optional) ────────────────────────────────────────────────────────
+// With an Azure Speech key in Settings, words are read by a neural voice.
+// Without one, pages use the computer's built-in voices.
+
+const AZURE_TTS = (region) => `https://${region}.tts.speech.microsoft.com/cognitiveservices`;
+const spoken = new Map(); // "voice|text" → base64 mp3
+let voiceList = null;
+
+async function azureConfig() {
+  const { azureKey, azureRegion } = await chrome.storage.local.get(['azureKey', 'azureRegion']);
+  if (!azureKey || !azureRegion) throw new Error('Azure Speech isn’t set up.');
+  return { key: azureKey, region: azureRegion };
+}
+
+/** Azure's voices for a language, the usual accent first. */
+async function azureVoices(lang) {
+  const { key, region } = await azureConfig();
+  const id = `${region}:${key}`;
+  if (voiceList?.id !== id) {
+    let res;
+    try {
+      res = await fetch(`${AZURE_TTS(region)}/voices/list`, { headers: { 'Ocp-Apim-Subscription-Key': key } });
+    } catch {
+      throw new Error('Couldn’t reach Azure. Check the region.');
+    }
+    if (!res.ok) throw new Error(res.status === 401 ? 'Azure didn’t accept that key for that region.' : `Azure: HTTP ${res.status}`);
+    voiceList = { id, voices: await res.json() };
+  }
+  const tag = SCROLLINGO.ttsTag(lang).toLowerCase();
+  return voiceList.voices
+    .filter((v) => v.Locale.toLowerCase().split('-')[0] === tag.split('-')[0])
+    .sort((a, b) => (b.Locale.toLowerCase() === tag) - (a.Locale.toLowerCase() === tag))
+    .map((v) => ({ name: v.ShortName, label: `${v.DisplayName} · ${v.LocaleName} · ${v.Gender}` }));
+}
+
+const xml = (s) => s.replace(/[<>&'"]/g, (c) => `&#${c.charCodeAt(0)};`);
+
+async function azureSpeak(text, lang, voice) {
+  const { key, region } = await azureConfig();
+  const base = SCROLLINGO.ttsTag(lang).split('-')[0];
+  const { azureVoices: chosen = {} } = await chrome.storage.local.get('azureVoices');
+  voice ||= chosen[base] || (await azureVoices(lang))[0]?.name;
+  if (!voice) throw new Error('Azure has no voice for this language.');
+  const id = `${voice}|${text}`;
+  if (spoken.has(id)) return spoken.get(id);
+
+  const locale = voice.split('-').slice(0, 2).join('-');
+  const res = await fetch(`${AZURE_TTS(region)}/v1`, {
+    method: 'POST',
+    headers: {
+      'Ocp-Apim-Subscription-Key': key,
+      'Content-Type': 'application/ssml+xml',
+      'X-Microsoft-OutputFormat': 'audio-24khz-48kbitrate-mono-mp3',
+    },
+    body: `<speak version="1.0" xml:lang="${xml(locale)}"><voice name="${xml(voice)}"><prosody rate="-8%">${xml(text)}</prosody></voice></speak>`,
+  });
+  if (!res.ok) throw new Error(`Azure: HTTP ${res.status}`);
+  const bytes = new Uint8Array(await res.arrayBuffer());
+  let binary = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  const audio = btoa(binary);
+  if (spoken.size >= 300) spoken.delete(spoken.keys().next().value);
+  spoken.set(id, audio);
+  return audio;
 }
 
 // ── Reading mode ─────────────────────────────────────────────────────────────

@@ -21,8 +21,8 @@
     h2 { font-size: 15px; font-weight: 650; margin: 28px 0 6px; }
     .row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 0; border-bottom: 1px solid #e3e2db; }
     .row small { display: block; color: #646879; font-size: 13px; }
-    select, input[type=url] { font: inherit; border: 1px solid #e3e2db; border-radius: 7px; padding: 6px 9px; background: #fff; color: inherit; }
-    input[type=url] { width: 240px; }
+    select, input[type=url], input[type=text], input[type=password] { font: inherit; border: 1px solid #e3e2db; border-radius: 7px; padding: 6px 9px; background: #fff; color: inherit; }
+    input[type=url], input[type=text], input[type=password] { width: 240px; }
     select:focus, input:focus { outline: 2px solid #2f45c4; outline-offset: 1px; }
     .switch { position: relative; width: 40px; height: 23px; flex-shrink: 0; }
     .switch input { position: absolute; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
@@ -38,8 +38,11 @@
     .plain { background: #fff; border: 1px solid #e3e2db; color: #191c2e; }
     .plain:hover { background: #f1f1ec; }
     .actions { display: flex; gap: 10px; margin-top: 18px; }
+    .note { color: #646879; font-size: 14px; margin: 0 0 6px; }
     .voice { display: flex; gap: 8px; align-items: center; }
-    .voice #voice { max-width: 220px; }
+    .voice #voice { flex: 1; min-width: 0; }
+    .row.stack { flex-wrap: wrap; }
+    .row.stack .voice { flex-basis: 100%; margin-top: 4px; }
     kbd { font: inherit; font-size: 13px; background: #f1f1ec; border: 1px solid #e3e2db; border-radius: 4px; padding: 0 5px; }
   </style>
 </head>
@@ -65,10 +68,10 @@
       <span class="switch"><input type="checkbox" id="auto-save" /><span></span></span>
     </div>
     <div class="row">
-      <label for="auto-speak">Read words aloud<small>Uses your computer’s built-in voices.</small></label>
+      <label for="auto-speak">Read words aloud<small>As soon as you click a word. “Listen” in the bubble always works.</small></label>
       <span class="switch"><input type="checkbox" id="auto-speak" /><span></span></span>
     </div>
-    <div class="row">
+    <div class="row stack">
       <label for="voice">Voice<small id="voice-hint">Pick the one that sounds best for each language you read.</small></label>
       <span class="voice">
         <select id="voice-lang" aria-label="Language"></select>
@@ -76,6 +79,17 @@
         <button class="plain" id="voice-test">Listen</button>
       </span>
     </div>
+
+    <h2>Natural voices (optional)</h2>
+    <p class="note">Your computer’s voices can sound robotic. With a free Azure Speech key, words are read by a natural voice instead. Create a Speech resource on the Free F0 tier at portal.azure.com, then copy its key and region here.</p>
+    <label class="row">
+      <span>Azure Speech key</span>
+      <input type="password" id="azure-key" autocomplete="off" spellcheck="false" />
+    </label>
+    <label class="row">
+      <span>Region<small>As shown next to the key, like <code>uaenorth</code> or <code>westeurope</code>.</small></span>
+      <input type="text" id="azure-region" autocomplete="off" spellcheck="false" placeholder="westeurope" />
+    </label>
 
     <h2>Your words</h2>
     <div class="row">

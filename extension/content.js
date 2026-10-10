@@ -449,10 +449,35 @@
   // Chrome loads the voice list lazily; ask early so it's ready by the first click.
   window.speechSynthesis?.getVoices();
 
+  let audioCtx = null;
+  let playing = null;
+
+  /** Play mp3 data through Web Audio, which a page's own security rules can't block. */
+  async function playAudio(base64) {
+    try {
+      audioCtx ??= new AudioContext();
+      if (audioCtx.state === 'suspended') await audioCtx.resume();
+      const buffer = await audioCtx.decodeAudioData(Uint8Array.from(atob(base64), (c) => c.charCodeAt(0)).buffer);
+      playing?.stop();
+      playing = audioCtx.createBufferSource();
+      playing.buffer = buffer;
+      playing.connect(audioCtx.destination);
+      playing.start();
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   async function speak(text, lang) {
+    window.speechSynthesis?.cancel();
+    const { voices = {}, azureKey, azureRegion } = alive() ? await chrome.storage.local.get(['voices', 'azureKey', 'azureRegion']) : {};
+    if (azureKey && azureRegion) {
+      const res = await chrome.runtime.sendMessage({ action: 'speak', text, lang }).catch(() => null);
+      if (res?.audio && (await playAudio(res.audio))) return;
+    }
+    // No Azure key, or it failed: the computer's own voice.
     if (!window.speechSynthesis) return;
-    speechSynthesis.cancel();
-    const { voices = {} } = alive() ? await chrome.storage.local.get('voices') : {};
     const u = new SpeechSynthesisUtterance(text);
     u.lang = S.ttsTag(lang);
     u.rate = 0.92;
