@@ -40,9 +40,9 @@
     .actions { display: flex; gap: 10px; margin-top: 18px; }
     .note { color: #646879; font-size: 14px; margin: 0 0 6px; }
     .voice { display: flex; gap: 8px; align-items: center; }
-    .voice #voice { flex: 1; min-width: 0; }
+    .voice #voice { flex: 1; width: 0; min-width: 0; text-overflow: ellipsis; }
     .row.stack { flex-wrap: wrap; }
-    .row.stack .voice { flex-basis: 100%; margin-top: 4px; }
+    .row.stack .voice { flex-basis: 100%; min-width: 0; max-width: 100%; margin-top: 4px; }
     kbd { font: inherit; font-size: 13px; background: #f1f1ec; border: 1px solid #e3e2db; border-radius: 4px; padding: 0 5px; }
   </style>
 </head>
