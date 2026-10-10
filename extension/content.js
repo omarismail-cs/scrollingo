@@ -446,14 +446,17 @@
     }
   }
 
-  function speak(text, lang) {
+  // Chrome loads the voice list lazily; ask early so it's ready by the first click.
+  window.speechSynthesis?.getVoices();
+
+  async function speak(text, lang) {
     if (!window.speechSynthesis) return;
     speechSynthesis.cancel();
+    const { voices = {} } = alive() ? await chrome.storage.local.get('voices') : {};
     const u = new SpeechSynthesisUtterance(text);
     u.lang = S.ttsTag(lang);
     u.rate = 0.92;
-    const prefix = u.lang.split('-')[0];
-    const voice = speechSynthesis.getVoices().find((v) => v.lang.startsWith(prefix));
+    const voice = S.pickVoice(speechSynthesis.getVoices(), lang, voices[u.lang.split('-')[0]]);
     if (voice) u.voice = voice;
     speechSynthesis.speak(u);
   }

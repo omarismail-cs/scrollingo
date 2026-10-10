@@ -17,6 +17,21 @@ globalThis.SCROLLINGO = {
     return hit ? hit[2] : base || 'en-US';
   },
 
+  /** Installed voices for a language, best first: natural-sounding ones, then the right accent. */
+  voicesFor(voices, code) {
+    const tag = this.ttsTag(code).toLowerCase();
+    const norm = (v) => v.lang.toLowerCase().replace('_', '-');
+    const score = (v) =>
+      (/natural|neural|online|premium|enhanced/i.test(v.name) ? 4 : 0) + (norm(v) === tag ? 2 : 0) + (/google/i.test(v.name) ? 0 : 1);
+    return voices.filter((v) => norm(v).split('-')[0] === tag.split('-')[0]).sort((a, b) => score(b) - score(a));
+  },
+
+  /** The voice picked in Settings for this language, or the best installed one. */
+  pickVoice(voices, code, chosen) {
+    const list = this.voicesFor(voices, code);
+    return list.find((v) => v.name === chosen) || list[0] || null;
+  },
+
   languageName(code) {
     const base = String(code || '').toLowerCase().split(/[-_]/)[0];
     const hit = this.LANGUAGES.find(([c]) => c === base);
