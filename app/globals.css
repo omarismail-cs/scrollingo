@@ -1,26 +1,63 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+/*
+  Scrollingo design tokens.
+  The idea: a highlighter on a page. Quiet paper and ink everywhere, and one
+  loud thing, the yellow marker, used only for words you're learning.
+*/
+@theme {
+  --color-paper: #fafaf7;      /* page background */
+  --color-sheet: #ffffff;      /* panels, cards, popovers */
+  --color-wash: #f1f1ec;       /* hover and subtle fills */
+  --color-rule: #e3e2db;       /* borders */
+  --color-ink: #191c2e;        /* text */
+  --color-pencil: #646879;     /* secondary text */
+  --color-blue: #2f45c4;       /* ballpoint blue: actions and links */
+  --color-blue-deep: #24369f;
+  --color-marker: #ffe14d;     /* highlighter: saved words, the current word */
+  --color-marker-soft: #fff4b0;
+  --color-red: #c4362c;
+  --color-green: #2f7d4f;
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  --font-sans: var(--font-ui), ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-reading), Georgia, serif;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--color-paper);
+  color: var(--color-ink);
+  -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+  background: var(--color-marker-soft);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-blue);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+
+/* Reader words */
+.word-token {
+  cursor: pointer;
+  border-radius: 3px;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+.word-token:hover {
+  background: var(--color-wash);
+}
+/* Words in your vocabulary get a highlighter stroke, not a full box. */
+.word-token.saved {
+  background: linear-gradient(transparent 18%, var(--color-marker-soft) 18%, var(--color-marker-soft) 92%, transparent 92%);
+}
+.word-token.active,
+.word-token.saved.active {
+  background: linear-gradient(transparent 18%, var(--color-marker) 18%, var(--color-marker) 92%, transparent 92%);
 }
