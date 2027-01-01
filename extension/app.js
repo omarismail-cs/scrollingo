@@ -201,7 +201,7 @@ async function grade(card, g) {
 }
 
 document.addEventListener('keydown', (e) => {
-  if (view() !== 'review' || !session || e.target.closest('input, textarea, select')) return;
+  if (view() !== 'review' || !session || session.grading || e.target.closest('input, textarea, select')) return;
   if (!session.revealed && (e.key === ' ' || e.key === 'Enter')) {
     e.preventDefault();
     reveal();

@@ -45,7 +45,10 @@ function start(data = {}) {
   new Function('globalThis', 'chrome', source('shared.js'))(global, chrome);
   new Function('importScripts', 'SCROLLINGO', 'chrome', source('background.js'))(() => {}, global.SCROLLINGO, chrome);
   state.on = on;
-  state.send = (msg, sender = {}) => new Promise((resolve) => on.message(msg, sender, resolve));
+  state.send = (msg, sender = {}) => new Promise((resolve, reject) => {
+    // Chrome drops a late answer unless the listener returned true.
+    if (on.message(msg, sender, resolve) !== true) reject(new Error('the listener must return true'));
+  });
   state.change = (op, rest) => state.send({ action: 'change', op, ...rest });
   return state;
 }
@@ -87,6 +90,14 @@ test('a failed write is reported and does not block later changes', async () => 
   assert.equal(first.error, 'disk full');
   assert.equal(second.ok, true);
   assert.deepEqual(app.data.savedWords.map((w) => w.word), ['dos']);
+});
+
+test('texts can be added to and removed from the library', async () => {
+  const app = start({ library: [{ id: 'd-1' }] });
+  await app.change('saveDoc', { doc: { id: 'd-2' } });
+  assert.deepEqual(app.data.library.map((d) => d.id), ['d-2', 'd-1']);
+  await app.change('removeDoc', { id: 'd-1' });
+  assert.deepEqual(app.data.library.map((d) => d.id), ['d-2']);
 });
 
 test('an unknown change is reported as an error', async () => {

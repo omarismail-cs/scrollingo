@@ -404,10 +404,10 @@
       if (result.alternatives?.length) {
         alts.append(
           button(alt === chosen ? 'alt on' : 'alt', alt, 'Use this meaning', async (b) => {
+            if (isSaved && !(await attempt(() => S.change('updateWord', { key: S.wordKey(entry), changes: { translation: alt } })))) return;
             chosen = alt;
             trans.textContent = alt;
             alts.querySelectorAll('.alt').forEach((x) => x.classList.toggle('on', x === b));
-            if (isSaved) await attempt(() => S.change('updateWord', { key: S.wordKey(entry), changes: { translation: alt } }));
           })
         );
       }
