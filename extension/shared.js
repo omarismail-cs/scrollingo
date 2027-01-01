@@ -1,8 +1,6 @@
 // Shared between the content script, the extension's pages and the service worker.
 // (Loaded as a classic script / importScripts, so it attaches to globalThis.)
 globalThis.SCROLLINGO = {
-  DEFAULT_APP_URL: 'http://localhost:3000',
-
   LANGUAGES: [
     ['en', 'English', 'en-US'], ['es', 'Spanish', 'es-ES'], ['fr', 'French', 'fr-FR'],
     ['de', 'German', 'de-DE'], ['it', 'Italian', 'it-IT'], ['pt', 'Portuguese', 'pt-PT'],
@@ -38,7 +36,7 @@ globalThis.SCROLLINGO = {
     return hit ? hit[1] : base.toUpperCase();
   },
 
-  /** Same key the web app uses to de-duplicate saved words. */
+  /** Identifies a saved word: one entry per word and language. */
   wordKey(w) {
     return `${w.sourceLanguage}:${String(w.word).trim().toLowerCase()}`;
   },
@@ -47,7 +45,7 @@ globalThis.SCROLLINGO = {
     return !w.nextReview || w.nextReview <= now;
   },
 
-  /** SM-2 spaced repetition, the same schedule as the web app (lib/srs.ts). */
+  /** SM-2 spaced repetition. */
   schedule(card, grade, now = Date.now()) {
     const DAY = 24 * 60 * 60 * 1000;
     const q = { again: 1, hard: 3, good: 4, easy: 5 }[grade];
@@ -63,6 +61,15 @@ globalThis.SCROLLINGO = {
     if (grade === 'easy') interval = reviewCount === 1 ? 4 : Math.round(interval * 1.3);
     easeFactor = Math.max(1.3, easeFactor + 0.1 - (5 - q) * (0.08 + (5 - q) * 0.02));
     return { easeFactor, interval, reviewCount, nextReview: now + interval * DAY };
+  },
+
+  /**
+   * Change the saved words or the library. Every change is made by the service
+   * worker, one at a time, so two pages can't overwrite each other's.
+   */
+  async change(op, data) {
+    const res = await chrome.runtime.sendMessage({ action: 'change', op, ...data });
+    if (!res?.ok) throw new Error(res?.error || 'No response from the extension');
   },
 
   /** The extension's own pages: library, review, words. */

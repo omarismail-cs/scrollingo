@@ -193,7 +193,7 @@
 
   // ── Inline translation bubble ──────────────────────────────────────────────
 
-  // Same palette as the web app: paper, ink, ballpoint blue, and the yellow marker.
+  // Same palette as the extension's pages: paper, ink, ballpoint blue, and the yellow marker.
   const UI_CSS = `
     /* all: initial skips direction, so RTL pages would mirror the UI without the second rule. */
     :host { all: initial !important; direction: ltr !important; unicode-bidi: isolate !important; }
@@ -374,14 +374,28 @@
 
     const entry = { word: text, translation: chosen, sourceLanguage: lang, targetLanguage: targetLang, context };
     const autoSave = cfg.autoSave !== false;
+    /** Run a change to the saved words; if it fails, say so in the bubble. */
+    const problem = el('div', 'status err', 'Couldn’t save that change. Try again.');
+    const attempt = async (job) => {
+      let ok = true;
+      try {
+        await job();
+        problem.remove();
+      } catch (err) {
+        console.warn('[scrollingo]', err.message);
+        ok = false;
+        box.insertBefore(problem, caret);
+      }
+      requestAnimationFrame(positionBubble);
+      return ok;
+    };
     const existing = await findWord(entry);
     let isSaved = !!existing;
     if (existing) {
       chosen = existing.translation;
       trans.textContent = chosen;
     } else if (autoSave) {
-      await saveWord(entry);
-      isSaved = true;
+      isSaved = await attempt(() => saveWord(entry));
     }
     if (isSaved) markSaved(range, true);
 
@@ -393,7 +407,7 @@
             chosen = alt;
             trans.textContent = alt;
             alts.querySelectorAll('.alt').forEach((x) => x.classList.toggle('on', x === b));
-            if (isSaved) await updateWord(entry, { translation: alt });
+            if (isSaved) await attempt(() => S.change('updateWord', { key: S.wordKey(entry), changes: { translation: alt } }));
           })
         );
       }
@@ -406,13 +420,13 @@
       saveState.replaceChildren(
         isSaved
           ? button('act saved', '✓ Saved', 'Remove from your words', async () => {
-              await removeWord(entry);
+              if (!(await attempt(() => S.change('removeWord', { key: S.wordKey(entry) })))) return;
               isSaved = false;
               markSaved(range, false);
               renderSave();
             })
           : button('act save', 'Save', 'Save to your words', async () => {
-              await saveWord({ ...entry, translation: chosen });
+              if (!(await attempt(() => saveWord({ ...entry, translation: chosen })))) return;
               isSaved = true;
               markSaved(range, true);
               renderSave();
@@ -486,43 +500,26 @@
     speechSynthesis.speak(u);
   }
 
-  async function getWords() {
-    const { savedWords: list = [] } = await chrome.storage.local.get('savedWords');
-    return list;
-  }
-
   async function findWord(entry) {
-    const key = S.wordKey(entry);
-    return (await getWords()).find((w) => S.wordKey(w) === key);
+    const { savedWords: list = [] } = await chrome.storage.local.get('savedWords');
+    return list.find((w) => S.wordKey(w) === S.wordKey(entry));
   }
 
-  async function saveWord(entry) {
-    const list = await getWords();
-    if (list.some((w) => S.wordKey(w) === S.wordKey(entry))) return;
+  function saveWord(entry) {
     const now = Date.now();
-    list.push({
-      ...entry,
-      word: entry.word.trim(),
-      id: `w-${now}-${Math.random().toString(36).slice(2, 8)}`,
-      addedAt: now,
-      nextReview: now,
-      easeFactor: 2.5,
-      interval: 0,
-      reviewCount: 0,
-      sourceUrl: location.href,
+    return S.change('saveWord', {
+      entry: {
+        ...entry,
+        word: entry.word.trim(),
+        id: `w-${now}-${Math.random().toString(36).slice(2, 8)}`,
+        addedAt: now,
+        nextReview: now,
+        easeFactor: 2.5,
+        interval: 0,
+        reviewCount: 0,
+        sourceUrl: location.href,
+      },
     });
-    await chrome.storage.local.set({ savedWords: list });
-  }
-
-  async function updateWord(entry, changes) {
-    const key = S.wordKey(entry);
-    const list = (await getWords()).map((w) => (S.wordKey(w) === key ? { ...w, ...changes } : w));
-    await chrome.storage.local.set({ savedWords: list });
-  }
-
-  async function removeWord(entry) {
-    const key = S.wordKey(entry);
-    await chrome.storage.local.set({ savedWords: (await getWords()).filter((w) => S.wordKey(w) !== key) });
   }
 
   // Scrollingo is on for one page at a time: activeUrl is the page it was
@@ -740,14 +737,14 @@
     reviewRow.append(
       countText,
       button('link', due ? `Review ${due}` : 'See words', null, () =>
-        chrome.runtime.sendMessage({ action: 'openApp', path: due ? '/flashcards' : '/vocabulary' })
+        chrome.runtime.sendMessage({ action: 'openApp', view: due ? 'review' : 'words' })
       )
     );
 
     const footer = el('footer');
     footer.append(
       button('', 'Turn off', null, () => setActive(false)),
-      button('', 'Library', null, () => chrome.runtime.sendMessage({ action: 'openApp', path: '/' })),
+      button('', 'Library', null, () => chrome.runtime.sendMessage({ action: 'openApp', view: 'library' })),
       button('', 'Settings', null, () => chrome.runtime.sendMessage({ action: 'openSettings' }))
     );
 
@@ -865,7 +862,7 @@
   chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     if (msg.action === 'ping' || msg.action === 'getState') sendResponse({ ok: true, active });
     else if (msg.action === 'toggle') {
-      if (!isAppPage && !READER) setActive(!active);
+      if (!READER) setActive(!active);
       sendResponse({ ok: true, active });
     } else if (msg.action === 'urlChanged') {
       if (!active || READER) return;
@@ -885,7 +882,7 @@
     }
     if (changes.alwaysOn) {
       alwaysOn = !!changes.alwaysOn.newValue;
-      if (!isAppPage && !READER) setActive(alwaysOn);
+      if (!READER) setActive(alwaysOn);
     }
     if (changes.savedWords && active) {
       loadSavedWords();
@@ -893,19 +890,12 @@
     }
   });
 
-  // ── Startup: auto-activate, and sync with the Scrollingo web app ───────────
+  // ── Startup ────────────────────────────────────────────────────────────────
 
-  // On the Scrollingo web app itself we only sync; its reader does the translating.
-  let isAppPage = false;
   let alwaysOn = false;
-  chrome.storage.local.get(['alwaysOn', 'appUrl']).then((cfg) => {
+  chrome.storage.local.get('alwaysOn').then((cfg) => {
     alwaysOn = !!cfg.alwaysOn;
-    try {
-      isAppPage = location.origin === new URL(cfg.appUrl || S.DEFAULT_APP_URL).origin;
-    } catch {}
-    if (READER) setActive(true);
-    else if (isAppPage) startBridge();
-    else if (alwaysOn) setActive(true);
+    if (READER || alwaysOn) setActive(true);
   });
 
   // A page restored from the back/forward cache keeps its state, but the
@@ -913,47 +903,4 @@
   window.addEventListener('pageshow', (e) => {
     if (e.persisted && active && !READER) chrome.runtime.sendMessage({ action: 'activeChanged', active }).catch(() => {});
   });
-
-  // The web app (components/ExtensionBridge.tsx) and this script exchange
-  // vocabulary and page imports via window.postMessage, only on the app's origin.
-  function startBridge() {
-    const post = (type, payload) => window.postMessage({ source: 'scrollingo-ext', type, ...payload }, location.origin);
-    const sendWords = async () => alive() && post('words', { words: await getWords() });
-    // pendingImports: pages read in the extension, added to the library quietly.
-    // pendingImport: a page the user asked to open in the app right now.
-    const sendImport = async () => {
-      if (!alive()) return;
-      const { pendingImport, pendingImports = [] } = await chrome.storage.local.get(['pendingImport', 'pendingImports']);
-      if (pendingImports.length) {
-        await chrome.storage.local.remove('pendingImports');
-        for (const doc of pendingImports) post('import', { doc, open: false });
-      }
-      if (pendingImport) {
-        await chrome.storage.local.remove('pendingImport');
-        post('import', { doc: pendingImport, open: true });
-      }
-    };
-
-    window.addEventListener('message', async (e) => {
-      if (e.source !== window || e.origin !== location.origin || e.data?.source !== 'scrollingo-app') return;
-      if (e.data.type === 'hello') {
-        sendWords();
-        sendImport();
-      }
-      if (e.data.type === 'vocab' && Array.isArray(e.data.words) && alive()) {
-        // The app is the source of truth once it has merged our words.
-        const current = await getWords();
-        if (JSON.stringify(current) !== JSON.stringify(e.data.words)) {
-          await chrome.storage.local.set({ savedWords: e.data.words });
-        }
-      }
-    });
-
-    chrome.storage.onChanged.addListener((changes, area) => {
-      if (area !== 'local') return;
-      if (changes.savedWords) sendWords();
-      if (changes.pendingImport?.newValue || changes.pendingImports?.newValue?.length) sendImport();
-    });
-    sendWords();
-  }
 })();

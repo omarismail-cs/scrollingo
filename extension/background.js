@@ -5,16 +5,15 @@ importScripts('shared.js');
 // "Turn on everywhere" is switched on in Settings (alwaysOn).
 
 chrome.runtime.onInstalled.addListener(async () => {
-  const cfg = await chrome.storage.local.get(['alwaysOn', 'targetLang', 'autoSpeak', 'autoSave', 'appUrl']);
+  const cfg = await chrome.storage.local.get(['alwaysOn', 'targetLang', 'autoSpeak', 'autoSave']);
   const defaults = {};
   if (cfg.alwaysOn === undefined) defaults.alwaysOn = false;
   if (!cfg.targetLang) defaults.targetLang = 'en';
   if (cfg.autoSpeak === undefined) defaults.autoSpeak = false;
   if (cfg.autoSave === undefined) defaults.autoSave = true;
-  if (!cfg.appUrl) defaults.appUrl = SCROLLINGO.DEFAULT_APP_URL;
   if (Object.keys(defaults).length) await chrome.storage.local.set(defaults);
-  // Settings from older versions that no longer exist.
-  await chrome.storage.local.remove(['autoActivate', 'enabled']);
+  // Left over from older versions. Pages in pendingImports were copies of library entries.
+  await chrome.storage.local.remove(['autoActivate', 'enabled', 'appUrl', 'pendingImport', 'pendingImports']);
 
   await chrome.contextMenus.removeAll();
   chrome.contextMenus.create({ id: 'scrollingo-import', title: 'Read this page in Scrollingo', contexts: ['page'] });
@@ -80,11 +79,18 @@ function showActive(tabId, on) {
 
 chrome.contextMenus.onClicked.addListener((info, tab) => {
   if (info.menuItemId === 'scrollingo-import' && tab?.id) importPage(tab).catch((err) => console.warn('[scrollingo]', err.message));
-  if (info.menuItemId === 'scrollingo-review') openApp('/flashcards');
-  if (info.menuItemId === 'scrollingo-library') openApp('/');
+  if (info.menuItemId === 'scrollingo-review') openApp('review');
+  if (info.menuItemId === 'scrollingo-library') openApp('library');
 });
 
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+  if (msg.action === 'change') {
+    Promise.resolve()
+      .then(() => CHANGES[msg.op](msg))
+      .then(() => sendResponse({ ok: true }))
+      .catch((err) => sendResponse({ error: err.message }));
+    return true; // async response
+  }
   if (msg.action === 'translate') {
     translate(msg.text, msg.targetLang, msg.sourceLang || 'auto')
       .then(sendResponse)
@@ -110,16 +116,13 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     return true;
   }
   if (msg.action === 'activeChanged' && sender.tab?.id) showActive(sender.tab.id, !!msg.active);
-  if (msg.action === 'openApp') openApp(msg.path || '/');
+  if (msg.action === 'openApp') openApp(msg.view);
   if (msg.action === 'openSettings') chrome.runtime.openOptionsPage();
 });
 
-// Library, review and words are pages inside the extension, so nothing has to
-// be running on localhost. The web app's paths map onto them.
-const VIEWS = { '/flashcards': 'review', '/vocabulary': 'words', '/reader': 'library', '/': 'library' };
-
-async function openApp(path) {
-  const url = SCROLLINGO.pageUrl(VIEWS[path] || path.replace(/^\//, '') || 'library');
+/** Open the library, review or words page, reusing its tab if there is one. */
+async function openApp(view) {
+  const url = SCROLLINGO.pageUrl(view);
   const home = chrome.runtime.getURL('app.html');
   const existing = (await chrome.tabs.query({})).find((t) => t.url?.startsWith(home));
   if (existing?.id) {
@@ -129,6 +132,34 @@ async function openApp(path) {
     await chrome.tabs.create({ url });
   }
 }
+
+// ── Saved words and library ──────────────────────────────────────────────────
+// Each change reads a whole list and writes it back, so they run one at a time.
+
+let lastChange = Promise.resolve();
+
+function changeList(name, edit) {
+  const run = lastChange.then(async () => {
+    const { [name]: list = [] } = await chrome.storage.local.get(name);
+    await chrome.storage.local.set({ [name]: edit(list) });
+  });
+  lastChange = run.catch(() => {}); // a failed change mustn't block the next one
+  return run;
+}
+
+const editWord = (key, edit) =>
+  changeList('savedWords', (list) => list.map((w) => (SCROLLINGO.wordKey(w) === key ? { ...w, ...edit(w) } : w)));
+
+const CHANGES = {
+  saveWord: ({ entry }) =>
+    changeList('savedWords', (list) =>
+      list.some((w) => SCROLLINGO.wordKey(w) === SCROLLINGO.wordKey(entry)) ? list : [...list, entry]),
+  updateWord: ({ key, changes }) => editWord(key, () => changes),
+  gradeWord: ({ key, grade }) => editWord(key, (w) => SCROLLINGO.schedule(w, grade)),
+  removeWord: ({ key }) => changeList('savedWords', (list) => list.filter((w) => SCROLLINGO.wordKey(w) !== key)),
+  saveDoc: ({ doc }) => changeList('library', (list) => [doc, ...list]),
+  removeDoc: ({ id }) => changeList('library', (list) => list.filter((d) => d.id !== id)),
+};
 
 // ── Translation ──────────────────────────────────────────────────────────────
 
@@ -260,9 +291,7 @@ async function ensureContentScript(tabId) {
 
 /**
  * Pull the article text out of a tab and open it in Scrollingo's own reader
- * (reader.html, part of the extension, so it works even when the web app isn't
- * running). The page is also queued for the web app's library, which picks it
- * up the next time it's open.
+ * (reader.html). It's kept in the library; opening it again updates that entry.
  */
 async function importPage(tab) {
   if (!tab?.id || !/^https?:/.test(tab.url || '')) throw new Error('This kind of page can’t be opened in the reader.');
@@ -279,16 +308,13 @@ async function importPage(tab) {
   }
   if (!doc?.content || doc.content.length < 80) throw new Error('No article text found on this page.');
 
-  const { library = [], pendingImports = [] } = await chrome.storage.local.get(['library', 'pendingImports']);
-  const old = library.find((d) => d.url === doc.url);
-  const entry = { ...doc, id: old?.id || `d-${Date.now().toString(36)}`, importedAt: Date.now() };
-  await chrome.storage.local.set({
-    library: [entry, ...library.filter((d) => d.id !== entry.id)],
-    // Also offered to the optional web app the next time it's open.
-    pendingImports: [...pendingImports.filter((d) => d.url !== entry.url), entry].slice(-20),
+  let id;
+  await changeList('library', (list) => {
+    id = list.find((d) => d.url === doc.url)?.id || `d-${Date.now().toString(36)}`;
+    return [{ ...doc, id, importedAt: Date.now() }, ...list.filter((d) => d.id !== id)];
   });
   await chrome.tabs.create({
-    url: chrome.runtime.getURL(`reader.html?id=${entry.id}`),
+    url: chrome.runtime.getURL(`reader.html?id=${id}`),
     index: tab.index + 1,
     openerTabId: tab.id,
   });

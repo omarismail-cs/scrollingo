@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Scrollingo",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "description": "Click any word on any website to translate it. Every word you look up becomes a flashcard.",
   "icons": {
     "16": "icons/icon16.png",
@@ -32,7 +32,7 @@
       "run_at": "document_idle"
     }
   ],
-  "permissions": ["storage", "activeTab", "scripting", "contextMenus"],
+  "permissions": ["storage", "unlimitedStorage", "activeTab", "scripting", "contextMenus"],
   "host_permissions": ["http://*/*", "https://*/*"],
   "commands": {
     "_execute_action": {

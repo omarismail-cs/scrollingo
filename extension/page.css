@@ -1,5 +1,5 @@
-/* Shared by the extension's own pages (app.html, reader.html). Same palette as
-   the web app: paper, ink, ballpoint blue and the yellow marker. */
+/* Shared by the extension's own pages (app.html, reader.html). The palette:
+   paper, ink, ballpoint blue and the yellow marker. */
 * { box-sizing: border-box; margin: 0; padding: 0; }
 :root {
   --paper: #fafaf7; --sheet: #fff; --wash: #f1f1ec; --rule: #e3e2db; --ink: #191c2e; --pencil: #646879;

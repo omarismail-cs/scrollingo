@@ -14,12 +14,11 @@ function renderStatus(alwaysOn) {
 }
 
 async function render() {
-  const cfg = await chrome.storage.local.get(['alwaysOn', 'targetLang', 'autoSpeak', 'autoSave', 'savedWords', 'appUrl']);
+  const cfg = await chrome.storage.local.get(['alwaysOn', 'targetLang', 'autoSpeak', 'autoSave', 'savedWords']);
   renderStatus(!!cfg.alwaysOn);
   langSelect.value = cfg.targetLang || 'en';
   $('auto-speak').checked = !!cfg.autoSpeak;
   $('auto-save').checked = cfg.autoSave !== false;
-  if (document.activeElement !== $('app-url')) $('app-url').value = cfg.appUrl || S.DEFAULT_APP_URL;
   const words = cfg.savedWords || [];
   $('vocab-count').textContent = words.length;
   $('due-count').textContent = words.filter((w) => S.isDue(w)).length;
@@ -123,15 +122,8 @@ chrome.storage.local.get(['azureKey', 'azureRegion']).then((cfg) => {
   renderVoices();
 });
 
-$('app-url').addEventListener('change', (e) => {
-  try {
-    chrome.storage.local.set({ appUrl: new URL(e.target.value).origin });
-  } catch {
-    e.target.value = S.DEFAULT_APP_URL;
-  }
-});
-$('open-review').addEventListener('click', () => chrome.runtime.sendMessage({ action: 'openApp', path: '/flashcards' }));
-$('open-vocab').addEventListener('click', () => chrome.runtime.sendMessage({ action: 'openApp', path: '/vocabulary' }));
+$('open-review').addEventListener('click', () => chrome.runtime.sendMessage({ action: 'openApp', view: 'review' }));
+$('open-vocab').addEventListener('click', () => chrome.runtime.sendMessage({ action: 'openApp', view: 'words' }));
 
 chrome.storage.onChanged.addListener(render);
 render();

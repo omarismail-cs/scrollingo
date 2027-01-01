@@ -5,8 +5,7 @@ website to translate it, and every word you look up becomes a flashcard.
 
 ![Clicking a word on a Spanish article shows its translation](docs/translate.png)
 
-Scrollingo is a Chrome extension (`extension/`). There's also an optional
-Next.js web app (`app/`) with the same reader, word list and flashcards.
+Scrollingo is a Chrome extension, in the `extension/` folder.
 
 ## Install the extension
 
@@ -51,54 +50,34 @@ lists everything you've saved, with search, inline editing and CSV export.
 Library, Review and Words are on the right-click menu of the toolbar icon and in
 the pill's panel. Everything is stored in the browser; there are no accounts.
 
-## Web app (optional)
+## How translation works
+
+The extension's service worker calls Google Translate's free public endpoint, with MyMemory as a fallback. Both are unofficial free
+tiers and rate-limit heavy use. For production, swap in a keyed API (Google
+Cloud Translation, DeepL) in `extension/background.js`.
+
+Single words are often mis-detected, so the language is detected once per
+document: from the page's `<html lang>` or the first sentence you click.
+
+## Development
 
 ```bash
 npm install
-npm run dev
+npm run lint
+npm test
 ```
 
-Then open http://localhost:3000. It has its own reader (paste a text, import a
-page by URL, or try a sample), vocabulary list and flashcards, stored in
-localStorage.
-
-While the app is open in the same browser as the extension, words sync both
-ways. If the app isn't at `http://localhost:3000`, change the address in the
-extension's Settings.
-
-`npm run build && npm start` makes a production build; `npm run lint` lints.
-
-## How translation works
-
-The extension's service worker and `app/api/translate` call Google Translate's
-free public endpoint, with MyMemory as a fallback. Both are unofficial free
-tiers and rate-limit heavy use. For production, swap in a keyed API (Google
-Cloud Translation, DeepL) in `extension/background.js` and
-`app/api/translate/route.ts`.
-
-Single words are often mis-detected, so the language is detected once per
-document: from the page's `<html lang>` or the first sentence you click in the
-extension, and from the opening text in the web app.
-
-## Project layout
+There is no build step: Chrome loads `extension/` as it is.
 
 ```
 extension/
-  manifest.json  background.js  shared.js
-  content.js     click-to-translate, the pill, page extraction
-  app.html/js    library, review and words
-  reader.html/js the distraction-free reader
+  manifest.json
+  background.js    translation, speech, and every change to saved words and the library
+  shared.js        languages, scheduling and helpers used everywhere
+  content.js       click-to-translate, the pill, page extraction
+  app.html/js      library, review and words
+  reader.html/js   the distraction-free reader
   settings.html/js
-app/
-  api/translate/ translation proxy (Google, then MyMemory)
-  api/extract/   "import from URL" text extraction
-  reader/  vocabulary/  flashcards/
-components/      TextReader, TranslationPopup, ImportDialog, Navigation,
-                 ExtensionBridge (app and extension sync)
-lib/
-  store.ts       zustand store, persisted to localStorage
-  srs.ts         SM-2 scheduling
-  text.ts        tokenising, sentence extraction, cloze blanks
-  translate.ts   client for api/translate, with a cache
-  languages.ts   supported languages and TTS voices
+  page.css         styles shared by the library and reader pages
+test/              tests for the service worker
 ```

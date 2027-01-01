@@ -1,5 +1,5 @@
 // The extension's own home: your library of texts, flashcard review and word
-// list, all stored in chrome.storage.local, so nothing needs to run on localhost.
+// list, all stored in chrome.storage.local.
 const S = globalThis.SCROLLINGO;
 const main = document.getElementById('main');
 const DAY = 24 * 60 * 60 * 1000;
@@ -18,8 +18,19 @@ function h(tag, props = {}, ...children) {
 }
 
 const getWords = async () => (await chrome.storage.local.get('savedWords')).savedWords || [];
-const setWords = (savedWords) => chrome.storage.local.set({ savedWords });
 const getLibrary = async () => (await chrome.storage.local.get('library')).library || [];
+
+/** Change the saved words or library; says so and returns false if it didn't work. */
+async function change(op, data) {
+  try {
+    await S.change(op, data);
+    return true;
+  } catch (err) {
+    console.warn('[scrollingo]', err.message);
+    alert('Scrollingo couldn’t save that change. Try again.');
+    return false;
+  }
+}
 
 function inDays(ms) {
   const days = Math.round((ms - Date.now()) / DAY);
@@ -79,8 +90,7 @@ async function renderLibrary() {
         url: null,
         importedAt: Date.now(),
       };
-      await chrome.storage.local.set({ library: [doc, ...(await getLibrary())] });
-      location.href = `reader.html?id=${doc.id}`;
+      if (await change('saveDoc', { doc })) location.href = `reader.html?id=${doc.id}`;
     } },
       h('div', { class: 'row' }, title, lang),
       body,
@@ -107,13 +117,13 @@ function docRow(doc) {
     h('a', { href: `reader.html?id=${doc.id}` }, h('strong', { dir: 'auto' }, doc.title), h('small', {}, bits.filter(Boolean).join(', '))),
     h('button', { class: 'del', onclick: async () => {
       if (!confirm(`Remove “${doc.title}” from your library? Words you saved from it stay in your list.`)) return;
-      await chrome.storage.local.set({ library: (await getLibrary()).filter((d) => d.id !== doc.id) });
+      await change('removeDoc', { id: doc.id });
     } }, 'Remove'));
 }
 
 // ── Review ───────────────────────────────────────────────────────────────────
 
-let session = null; // { queue: [wordKey], done, revealed }
+let session = null; // { queue: [wordKey], done, revealed, grading }
 
 async function renderReview() {
   const words = await getWords();
@@ -175,13 +185,19 @@ function reveal() {
 }
 
 async function grade(card, g) {
-  const next = S.schedule(card, g);
+  if (session.grading) return; // a double click mustn't grade the card twice
   const key = S.wordKey(card);
+  const current = session;
+  const before = { ...session, queue: [...session.queue] };
+  // Move on first: the page redraws as soon as the change is stored.
+  session.grading = true;
   session.queue.shift();
   if (g === 'again') session.queue.push(key); // see it again this session
   else session.done += 1;
   session.revealed = false;
-  await setWords((await getWords()).map((w) => (S.wordKey(w) === key ? { ...w, ...next } : w)));
+  if (!(await change('gradeWord', { key, grade: g }))) Object.assign(current, before);
+  current.grading = false;
+  if (view() === 'review') render();
 }
 
 document.addEventListener('keydown', (e) => {
@@ -226,11 +242,15 @@ async function renderWords() {
     return h('tr', {},
       h('td', { class: 'word', dir: 'auto' }, w.word, h('small', {}, S.languageName(w.sourceLanguage))),
       h('td', {}, h('input', { class: 'tr', value: w.translation, dir: 'auto', 'aria-label': `Translation of ${w.word}`,
-        onchange: async (e) => setWords((await getWords()).map((x) => (S.wordKey(x) === key ? { ...x, translation: e.target.value.trim() || x.translation } : x))) })),
+        onchange: async (e) => {
+          const translation = e.target.value.trim();
+          if (translation && (await change('updateWord', { key, changes: { translation } }))) w.translation = translation;
+          e.target.value = w.translation;
+        } })),
       h('td', { class: 'ctx', dir: 'auto' }, w.context ? contextWith(w.context, w.word, false) || w.context : ''),
       h('td', { class: `when${S.isDue(w, now) ? ' due' : ''}` }, inDays(w.nextReview || 0)),
       h('td', {}, h('button', { class: 'del', title: `Delete ${w.word}`, 'aria-label': `Delete ${w.word}`,
-        onclick: async () => setWords((await getWords()).filter((x) => S.wordKey(x) !== key)) }, '×')));
+        onclick: () => change('removeWord', { key }) }, '×')));
   });
   main.replaceChildren(head,
     shown.length
