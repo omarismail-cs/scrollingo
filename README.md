@@ -5,13 +5,19 @@ website to translate it, and every word you look up becomes a flashcard.
 
 ![Clicking a word on a Spanish article shows its translation](docs/translate.png)
 
-Scrollingo is a Chrome extension, in the `extension/` folder.
+- Click a word for its translation, or drag across several for a phrase
+- Read any article in a clean view, without menus or ads
+- Review what you looked up, in the sentence you found it in
+- Light and dark mode, with no account needed
 
-## Install the extension
+## Install
 
-1. Open `chrome://extensions` and turn on **Developer mode**.
-2. Click **Load unpacked** and pick the `extension/` folder.
-3. Pin Scrollingo to the toolbar.
+Scrollingo runs in Chrome and loads straight from this repository.
+
+1. Download or clone the repository.
+2. Open `chrome://extensions` and turn on **Developer mode**.
+3. Click **Load unpacked** and pick the `extension/` folder.
+4. Pin Scrollingo to the toolbar.
 
 After pulling new code, press reload on the extension's card and refresh any
 open tabs.
@@ -29,8 +35,9 @@ corner. It turns off when you leave the page; to keep it on everywhere, use
   with the "✓ Saved" button.
 - The moon icon in the pill's panel, and on every Scrollingo page, switches to
   dark mode.
-- Drag the pill anywhere. Near a corner it snaps there, and the position is
-  remembered.
+- **Drag the pill** to move it; near a corner of the window it snaps into place.
+- **Resize the pill** by hovering over it and dragging the yellow dot on its
+  corner. Double-click the dot to go back to the normal size.
 
 ### Reader
 
@@ -49,14 +56,16 @@ lists everything you've saved, with search, inline editing and CSV export.
 
 ![A fill-the-gap flashcard](docs/review.png)
 
-Library, Review and Words are on the right-click menu of the toolbar icon and in
-the pill's panel. Everything is stored in the browser; there are no accounts.
+![The saved words list in dark mode](docs/words.png)
+
+To open these pages, right-click the toolbar icon or use the links in the pill's
+panel. Everything is stored in the browser; there are no accounts.
 
 ## How translation works
 
-The extension's service worker calls Google Translate's free public endpoint, with MyMemory as a fallback. Both are unofficial free
-tiers and rate-limit heavy use. For production, swap in a keyed API (Google
-Cloud Translation, DeepL) in `extension/background.js`.
+Translations come from Google Translate's free public endpoint, with MyMemory as
+a fallback. Neither needs a key, but both limit heavy use. For production, swap
+in a keyed API (Google Cloud Translation, DeepL) in `extension/background.js`.
 
 Single words are often mis-detected, so the language is detected once per
 document: from the page's `<html lang>` or the first sentence you click.

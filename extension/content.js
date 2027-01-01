@@ -247,20 +247,26 @@
     .act.save { color: var(--blue); }
 
     /* On-page indicator */
-    .pill { position: fixed; left: 0; top: 0; z-index: 2147483646; touch-action: none; user-select: none; display: flex; align-items: center; gap: 7px;
-      background: var(--pill); color: var(--pill-ink); border-radius: 999px; padding: 6px 12px 6px 8px; font-size: 12.5px; font-weight: 550;
+    .pill { position: fixed; left: 0; top: 0; width: max-content; z-index: 2147483646; touch-action: none; user-select: none; display: flex; align-items: center; gap: .56em; /* sized in em: resizing changes the font size */
+      background: var(--pill); color: var(--pill-ink); border-radius: 999px; padding: .48em .96em .48em .64em; font-size: 12.5px; font-weight: 550;
       box-shadow: 0 6px 18px -6px var(--shadow); animation: rise .15s ease-out; }
     .pill:hover { background: var(--pill-hover); }
     .pill.dragging { cursor: grabbing; animation: none; box-shadow: 0 14px 30px -8px var(--shadow); }
     .pill.settling { transition: left .18s ease-out, top .18s ease-out; }
     /* Corner targets shown while dragging the pill */
     .zones { position: fixed; inset: 0; z-index: 2147483645; pointer-events: none; }
-    .zone { position: absolute; width: 156px; height: 46px; border: 1.5px dashed rgba(128,128,128,.6); border-radius: 999px;
+    .zone { position: absolute; border: 1.5px dashed rgba(128,128,128,.6); border-radius: 999px;
       background: rgba(255,255,255,.35); transition: background .12s, border-color .12s; }
     .zone.tl { left: 10px; top: 10px; } .zone.tr { right: 10px; top: 10px; }
     .zone.bl { left: 10px; bottom: 10px; } .zone.br { right: 10px; bottom: 10px; }
     .zone.near { border-color: var(--ink); background: rgba(255,225,77,.45); }
-    .mark { width: 16px; height: 11px; border-radius: 3px; background: var(--marker); transform: skewX(-12deg); }
+    .grip { position: absolute; width: 20px; height: 20px; display: grid; place-items: center; opacity: 0; transition: opacity .12s; }
+    .grip::after { content: ''; width: 10px; height: 10px; border-radius: 50%; background: var(--marker); border: 2px solid var(--pill); }
+    .pill:hover .grip, .pill.resizing .grip { opacity: 1; }
+    .pill.dragging .grip { opacity: 0; }
+    .grip.tl { left: -6px; top: -6px; cursor: nwse-resize; } .grip.br { right: -6px; bottom: -6px; cursor: nwse-resize; }
+    .grip.tr { right: -6px; top: -6px; cursor: nesw-resize; } .grip.bl { left: -6px; bottom: -6px; cursor: nesw-resize; }
+    .mark { width: 1.28em; height: .88em; border-radius: .24em; background: var(--marker); transform: skewX(-12deg); }
     .panel .mark { width: 18px; height: 12px; border-radius: 3px; }
     .panel { position: fixed; left: 0; top: 0; z-index: 2147483646; width: 290px; background: var(--sheet);
       border: 1px solid var(--rule); border-radius: 14px; box-shadow: 0 18px 50px -14px var(--shadow);
@@ -601,7 +607,22 @@
   const EDGE = 18;
   const SNAP = 110; // px from a corner that counts as "drop it in the corner"
 
-  chrome.storage.local.get('dockPos').then(({ dockPos: saved }) => {
+  // How big the pill is, 1 being normal. Also shared by every page.
+  let pillScale = 1;
+  const PILL_FONT = 12.5;
+  const clampScale = (n) => (Number.isFinite(n) ? Math.min(2.5, Math.max(0.8, n)) : 1);
+
+  function sizePill(scale) {
+    pillScale = clampScale(scale);
+    const pill = dockLayer?.querySelector('.pill');
+    if (!pill) return;
+    pill.style.fontSize = `${PILL_FONT * pillScale}px`;
+    pillBox = { w: pill.offsetWidth || pillBox.w, h: pill.offsetHeight || pillBox.h };
+    placeDock();
+  }
+
+  chrome.storage.local.get(['dockPos', 'pillScale']).then(({ dockPos: saved, pillScale: scale }) => {
+    sizePill(scale);
     if (saved && (saved.corner || Number.isFinite(saved.x))) {
       dockPos = saved;
       placeDock();
@@ -625,8 +646,8 @@
   /** Top-left of the pill for the saved position. */
   function pillXY() {
     const { w, h } = pillBox;
-    if (dockPos.corner) return cornerXY(dockPos.corner, w, h);
-    return clampXY(dockPos.x * innerWidth, dockPos.y * innerHeight, w, h);
+    const at = dockPos.corner ? cornerXY(dockPos.corner, w, h) : { x: dockPos.x * innerWidth, y: dockPos.y * innerHeight };
+    return clampXY(at.x, at.y, w, h);
   }
 
   /** Put the pill (or the open panel) where it belongs; the panel opens toward the middle of the window. */
@@ -637,6 +658,11 @@
     if (node.classList.contains('pill')) {
       node.style.left = `${p.x}px`;
       node.style.top = `${p.y}px`;
+      // The handle goes on the corner facing the middle of the window.
+      const grip = node.querySelector('.grip');
+      if (!node.classList.contains('resizing')) {
+        grip.className = `grip ${p.y + pillBox.h / 2 > innerHeight / 2 ? 't' : 'b'}${p.x + pillBox.w / 2 > innerWidth / 2 ? 'l' : 'r'}`;
+      }
       return;
     }
     const w = node.offsetWidth;
@@ -677,7 +703,12 @@
         start.moved = true;
         pill.classList.add('dragging');
         zones = el('div', 'zones');
-        for (const corner of ['tl', 'tr', 'bl', 'br']) zones.append(el('div', `zone ${corner}`));
+        for (const corner of ['tl', 'tr', 'bl', 'br']) {
+          const zone = el('div', `zone ${corner}`);
+          zone.style.width = `${pillBox.w + 16}px`;
+          zone.style.height = `${pillBox.h + 16}px`;
+          zones.append(zone);
+        }
         dockLayer.append(zones);
       }
       const at = clampXY(start.x + dx, start.y + dy, pillBox.w, pillBox.h);
@@ -710,6 +741,53 @@
     pill.addEventListener('pointercancel', end);
   }
 
+  /** Drag the handle to resize the pill; the opposite corner stays put. Double-click resets it. */
+  function makeResizable(pill) {
+    const grip = el('span', 'grip');
+    grip.title = 'Drag to resize. Double-click to reset.';
+    let start = null;
+    const resize = (scale, box, left, top) => {
+      sizePill(scale);
+      if (dockPos.corner) return; // snapped: it grows out of its corner
+      const at = clampXY(left ? box.right - pillBox.w : box.left, top ? box.bottom - pillBox.h : box.top, pillBox.w, pillBox.h);
+      dockPos = { x: at.x / innerWidth, y: at.y / innerHeight };
+      placeDock();
+    };
+    const save = () => alive() && chrome.storage.local.set({ pillScale, dockPos });
+    const side = () => [/[tb]l/.test(grip.className), /t[lr]/.test(grip.className)];
+
+    grip.addEventListener('pointerdown', (e) => {
+      e.stopPropagation(); // don't move the pill
+      if (e.button !== 0) return;
+      const [left, top] = side();
+      start = { px: e.clientX, py: e.clientY, scale: pillScale, box: pill.getBoundingClientRect(), left, top };
+      pill.classList.add('resizing');
+      grip.setPointerCapture(e.pointerId);
+    });
+    grip.addEventListener('pointermove', (e) => {
+      if (!start) return;
+      const grown = (e.clientX - start.px) * (start.left ? -1 : 1) + (e.clientY - start.py) * (start.top ? -1 : 1);
+      resize((start.scale * (start.box.width + grown)) / start.box.width, start.box, start.left, start.top);
+    });
+    const end = () => {
+      if (!start) return;
+      const changed = start.scale !== pillScale;
+      start = null;
+      pill.classList.remove('resizing');
+      placeDock();
+      if (changed) save();
+    };
+    grip.addEventListener('pointerup', end);
+    grip.addEventListener('pointercancel', end);
+    grip.addEventListener('lostpointercapture', end);
+    grip.addEventListener('click', (e) => e.stopPropagation()); // don't open the panel
+    grip.addEventListener('dblclick', () => {
+      resize(1, pill.getBoundingClientRect(), ...side());
+      save();
+    });
+    pill.append(grip);
+  }
+
   async function renderDock() {
     if (!active || READER) {
       dockLayer?.replaceChildren();
@@ -724,9 +802,9 @@
       pill.append(el('span', 'mark'), document.createTextNode('Scrollingo is on'));
       pill.title = 'Click for options. Drag to move it.';
       makeDraggable(pill);
+      makeResizable(pill);
       dockLayer.replaceChildren(pill);
-      pillBox = { w: pill.offsetWidth || pillBox.w, h: pill.offsetHeight || pillBox.h };
-      placeDock();
+      sizePill(pillScale);
       return;
     }
 
@@ -931,6 +1009,7 @@
       dockPos = changes.dockPos.newValue;
       placeDock();
     }
+    if (changes.pillScale) sizePill(changes.pillScale.newValue);
     if (changes.theme) setTheme(changes.theme.newValue);
     if (changes.alwaysOn) {
       alwaysOn = !!changes.alwaysOn.newValue;
