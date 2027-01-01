@@ -6,9 +6,8 @@ window.SCROLLINGO_READER = true;
 (async () => {
   const article = document.getElementById('article');
   const id = new URLSearchParams(location.search).get('id');
-  const { library = [], readerDoc, readerSize } = await chrome.storage.local.get(['library', 'readerDoc', 'readerSize']);
-  // readerDoc: where older versions kept the last imported page.
-  const doc = library.find((d) => d.id === id) || (!id && (library[0] || readerDoc));
+  const { library = [], readerSize } = await chrome.storage.local.get(['library', 'readerSize']);
+  const doc = id ? library.find((d) => d.id === id) : library[0];
 
   if (!doc) {
     article.className = 'empty';

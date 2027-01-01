@@ -1,11 +1,10 @@
-/* Shared by the extension's own pages (app.html, reader.html). The palette:
-   paper, ink, ballpoint blue and the yellow marker. */
+/* Shared by the extension's own pages. Colours are in palette.css.
+   Spacing sits on a 4px grid; buttons and fields are 40px tall, 32px in the top bar. */
 * { box-sizing: border-box; margin: 0; padding: 0; }
 :root {
-  --paper: #fafaf7; --sheet: #fff; --wash: #f1f1ec; --rule: #e3e2db; --ink: #191c2e; --pencil: #646879;
-  --blue: #2f45c4; --marker: #ffe14d; --marker-soft: #fff4b0; --red: #c4362c; --green: #2f7d4f;
   --reading: Literata, Charter, 'Iowan Old Style', Georgia, serif;
 }
+html[data-theme="dark"] { color-scheme: dark; }
 body { background: var(--paper); color: var(--ink); font: 15px/1.5 ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   -webkit-font-smoothing: antialiased; }
 button, input, select, textarea { font: inherit; color: inherit; }
@@ -13,22 +12,26 @@ button { cursor: pointer; border: 0; background: none; }
 :focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; border-radius: 4px; }
 a { color: inherit; }
 
-.bar { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; gap: 22px; padding: 12px 24px;
-  background: rgba(250,250,247,.95); border-bottom: 1px solid var(--rule); backdrop-filter: blur(6px); }
+.bar { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; gap: 24px; height: 56px; padding: 0 24px;
+  background: color-mix(in srgb, var(--paper) 95%, transparent); border-bottom: 1px solid var(--rule); backdrop-filter: blur(6px); }
 .bar .logo img { height: 20px; display: block; }
-.bar nav { display: flex; gap: 18px; }
+html[data-theme="dark"] .logo img { content: url(icons/logo-light.png); }
+.bar .theme { display: flex; padding: 8px; margin: 0 -8px 0 -16px; border-radius: 8px; color: var(--pencil); }
+.bar .theme:hover { background: var(--wash); color: var(--ink); }
+.bar nav { display: flex; gap: 20px; }
 .bar nav a, .bar .quiet { font-size: 14px; color: var(--pencil); text-decoration: none; }
-.bar nav a:hover, .bar .quiet:hover { color: var(--ink); }
+.bar nav a:hover, .bar .quiet:hover, .bar .quiet[aria-current] { color: var(--ink); }
 .bar nav a[aria-current="page"] { color: var(--ink); font-weight: 600;
-  background: linear-gradient(transparent 62%, var(--marker) 62%, var(--marker) 92%, transparent 92%); }
+  background: linear-gradient(transparent 62%, var(--marker-nav) 62%, var(--marker-nav) 92%, transparent 92%); }
 .bar .due { font-size: 12px; font-weight: 650; background: var(--ink); color: var(--paper); border-radius: 99px;
-  padding: 0 6px; margin-left: 4px; }
+  padding: 0 6px; margin-left: 4px; font-variant-numeric: tabular-nums; }
 .bar .spacer { flex: 1; }
 
-.btn { display: inline-flex; align-items: center; gap: 6px; border-radius: 8px; padding: 8px 14px; font-weight: 600; font-size: 14px; }
+.btn { display: inline-flex; align-items: center; gap: 8px; border-radius: 8px; min-height: 40px; padding: 0 16px; font-weight: 600; font-size: 14px; }
 .btn.dark { background: var(--ink); color: var(--paper); }
 .btn.dark:hover { background: var(--blue); }
 .btn.plain { background: var(--sheet); border: 1px solid var(--rule); }
 .btn.plain:hover { background: var(--wash); }
-.field { border: 1px solid var(--rule); border-radius: 8px; padding: 7px 10px; background: var(--sheet); }
+.field { border: 1px solid var(--rule); border-radius: 8px; min-height: 40px; padding: 8px 12px; background: var(--sheet); }
+kbd { font: inherit; font-size: 12px; background: var(--wash); border: 1px solid var(--rule); border-radius: 4px; padding: 0 4px; }
 .field:focus { outline: 2px solid var(--blue); outline-offset: 1px; }

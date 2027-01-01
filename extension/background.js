@@ -15,6 +15,13 @@ chrome.runtime.onInstalled.addListener(async () => {
   // Left over from older versions. Pages in pendingImports were copies of library entries.
   await chrome.storage.local.remove(['autoActivate', 'enabled', 'appUrl', 'pendingImport', 'pendingImports']);
 
+  // The oldest versions kept only the last page opened in the reader.
+  const { readerDoc } = await chrome.storage.local.get('readerDoc');
+  if (readerDoc?.content) {
+    await changeList('library', (list) => readerDoc.url && list.some((d) => d.url === readerDoc.url) ? list : [...list, { importedAt: Date.now(), ...readerDoc, id: 'd-old' }]);
+  }
+  await chrome.storage.local.remove('readerDoc');
+
   await chrome.contextMenus.removeAll();
   chrome.contextMenus.create({ id: 'scrollingo-import', title: 'Read this page in Scrollingo', contexts: ['page'] });
   chrome.contextMenus.create({ id: 'scrollingo-library', title: 'My library', contexts: ['action'] });
@@ -100,7 +107,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     return true; // async response
   }
   if (msg.action === 'importPage') {
-    importPage(msg.tab || sender.tab)
+    importPage(sender.tab)
       .then(sendResponse)
       .catch((err) => sendResponse({ error: err.message }));
     return true;
@@ -296,7 +303,7 @@ async function ensureContentScript(tabId) {
   try {
     await chrome.tabs.sendMessage(tabId, { action: 'ping' });
   } catch {
-    await chrome.scripting.insertCSS({ target: { tabId }, files: ['content.css'] });
+    await chrome.scripting.insertCSS({ target: { tabId }, files: ['palette.css', 'content.css'] });
     await chrome.scripting.executeScript({ target: { tabId }, files: ['shared.js', 'content.js'] });
   }
 }

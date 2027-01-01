@@ -27,6 +27,8 @@ corner. It turns off when you leave the page; to keep it on everywhere, use
   **Alt+click** a link to translate it instead of opening it.
 - Every lookup is saved with its sentence and highlighted on the page. Undo
   with the "✓ Saved" button.
+- The moon icon in the pill's panel, and on every Scrollingo page, switches to
+  dark mode.
 - Drag the pill anywhere. Near a corner it snaps there, and the position is
   remembered.
 
@@ -78,6 +80,8 @@ extension/
   app.html/js      library, review and words
   reader.html/js   the distraction-free reader
   settings.html/js
-  page.css         styles shared by the library and reader pages
+  page.css         styles shared by the extension's own pages
+  palette.css      every colour, light and dark
+  theme.js         the light/dark button on those pages
 test/              tests for the service worker
 ```

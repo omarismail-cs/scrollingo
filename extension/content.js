@@ -19,7 +19,8 @@
   const cache = new Map();
   // Single words are often mis-detected (Spanish "libro" comes back as Italian),
   // so we translate in the page's language: <html lang>, or detected from a sentence.
-  let pageLang = (document.documentElement.lang || '').toLowerCase().split(/[-_]/)[0] || null;
+  let detectedLang = null;
+  const pageLang = () => (document.documentElement.lang || '').toLowerCase().split(/[-_]/)[0] || detectedLang;
   let active = false;
   let bubble = null; // { text, range, wrap, caret }
   let mouseDown = null;
@@ -203,89 +204,102 @@
 
   // ── Inline translation bubble ──────────────────────────────────────────────
 
-  // Same palette as the extension's pages: paper, ink, ballpoint blue, and the yellow marker.
+  // Colours come from palette.css: custom properties on the host reach into its shadow.
   const UI_CSS = `
     /* all: initial skips direction, so RTL pages would mirror the UI without the second rule. */
     :host { all: initial !important; direction: ltr !important; unicode-bidi: isolate !important; }
     .ui { direction: ltr; text-align: left; writing-mode: horizontal-tb; letter-spacing: normal; word-spacing: normal;
       text-transform: none; font-style: normal; font-weight: 400; line-height: 1.4; white-space: normal; }
     * { box-sizing: border-box; }
-    .ui { font: 14px/1.4 ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #191c2e;
+    .ui { font: 14px/1.4 ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: var(--ink);
       -webkit-font-smoothing: antialiased; }
+    :host([data-theme="dark"]) .ui { color-scheme: dark; }
     button, select { font: inherit; color: inherit; }
     button { cursor: pointer; border: 0; background: none; padding: 0; }
-    :focus-visible { outline: 2px solid #2f45c4; outline-offset: 2px; border-radius: 4px; }
+    :focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; border-radius: 4px; }
 
     /* Translation bubble */
     .wrap { position: fixed; z-index: 2147483647; animation: rise .12s ease-out; }
     @keyframes rise { from { opacity: 0; transform: translateY(4px); } }
-    .bubble { position: relative; width: max-content; min-width: 150px; max-width: 320px; background: #fff;
-      border: 1px solid #e3e2db; border-radius: 12px; padding: 10px 14px 8px;
-      box-shadow: 0 10px 30px -8px rgba(25,28,46,.3); }
+    .bubble { position: relative; width: max-content; min-width: 150px; max-width: 320px; background: var(--sheet);
+      border: 1px solid var(--rule); border-radius: 12px; padding: 12px 16px 8px;
+      box-shadow: 0 10px 30px -8px var(--shadow); }
     .caret { position: absolute; left: var(--caret-x, 50%); bottom: -7px; width: 12px; height: 12px; margin-left: -6px;
-      background: #fff; border-right: 1px solid #e3e2db; border-bottom: 1px solid #e3e2db; transform: rotate(45deg); }
-    .caret.below { bottom: auto; top: -7px; border: 0; border-left: 1px solid #e3e2db; border-top: 1px solid #e3e2db; }
+      background: var(--sheet); border-right: 1px solid var(--rule); border-bottom: 1px solid var(--rule); transform: rotate(45deg); }
+    .caret.below { bottom: auto; top: -7px; border: 0; border-left: 1px solid var(--rule); border-top: 1px solid var(--rule); }
     /* Translations into Arabic or Hebrew still read right to left inside the LTR bubble. */
     .trans, .alt { unicode-bidi: plaintext; }
     .trans { font-size: 17px; font-weight: 650; line-height: 1.3; word-break: break-word; }
-    .status { color: #646879; font-size: 13px; }
-    .status.err { color: #c4362c; }
-    .alts { display: flex; flex-wrap: wrap; column-gap: 12px; row-gap: 2px; margin-top: 4px; font-size: 13px; }
-    .alt { color: #646879; }
-    .alt:hover { color: #191c2e; }
-    .alt.on { color: #191c2e; font-weight: 550; text-decoration: underline 3px #ffe14d; text-underline-offset: 4px; }
-    .foot { display: flex; align-items: center; gap: 4px; margin-top: 8px; padding-top: 6px; border-top: 1px solid #e3e2db;
-      color: #646879; font-size: 12px; }
+    .status { color: var(--pencil); font-size: 13px; }
+    .status.err { color: var(--red); }
+    .alts { display: flex; flex-wrap: wrap; column-gap: 12px; row-gap: 4px; margin-top: 4px; font-size: 13px; }
+    .alt { color: var(--pencil); }
+    .alt:hover { color: var(--ink); }
+    .alt.on { color: var(--ink); font-weight: 550; text-decoration: underline 3px var(--marker); text-underline-offset: 4px; }
+    .foot { display: flex; align-items: center; gap: 4px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--rule);
+      color: var(--pencil); font-size: 12px; }
     .foot .lang { margin-right: auto; padding-right: 8px; white-space: nowrap; }
-    .act { border-radius: 5px; padding: 3px 6px; font-weight: 550; }
-    .act:hover { background: #f1f1ec; color: #191c2e; }
-    .act.saved { color: #2f7d4f; }
-    .act.saved:hover { color: #c4362c; background: none; }
-    .act.save { color: #2f45c4; }
+    .act { border-radius: 4px; padding: 4px 8px; font-weight: 550; }
+    .foot span:last-child .act { margin-right: -8px; }
+    .act:hover { background: var(--wash); color: var(--ink); }
+    .act.saved { color: var(--green); }
+    .act.saved:hover { color: var(--red); background: none; }
+    .act.save { color: var(--blue); }
 
     /* On-page indicator */
     .pill { position: fixed; left: 0; top: 0; z-index: 2147483646; touch-action: none; user-select: none; display: flex; align-items: center; gap: 7px;
-      background: #191c2e; color: #fafaf7; border-radius: 999px; padding: 6px 12px 6px 8px; font-size: 12.5px; font-weight: 550;
-      box-shadow: 0 6px 18px -6px rgba(25,28,46,.5); animation: rise .15s ease-out; }
-    .pill:hover { background: #24283f; }
-    .pill.dragging { cursor: grabbing; animation: none; box-shadow: 0 14px 30px -8px rgba(25,28,46,.55); }
+      background: var(--pill); color: var(--pill-ink); border-radius: 999px; padding: 6px 12px 6px 8px; font-size: 12.5px; font-weight: 550;
+      box-shadow: 0 6px 18px -6px var(--shadow); animation: rise .15s ease-out; }
+    .pill:hover { background: var(--pill-hover); }
+    .pill.dragging { cursor: grabbing; animation: none; box-shadow: 0 14px 30px -8px var(--shadow); }
     .pill.settling { transition: left .18s ease-out, top .18s ease-out; }
     /* Corner targets shown while dragging the pill */
     .zones { position: fixed; inset: 0; z-index: 2147483645; pointer-events: none; }
-    .zone { position: absolute; width: 156px; height: 46px; border: 1.5px dashed rgba(25,28,46,.25); border-radius: 999px;
+    .zone { position: absolute; width: 156px; height: 46px; border: 1.5px dashed rgba(128,128,128,.6); border-radius: 999px;
       background: rgba(255,255,255,.35); transition: background .12s, border-color .12s; }
     .zone.tl { left: 10px; top: 10px; } .zone.tr { right: 10px; top: 10px; }
     .zone.bl { left: 10px; bottom: 10px; } .zone.br { right: 10px; bottom: 10px; }
-    .zone.near { border-color: #191c2e; background: rgba(255,225,77,.45); }
-    .mark { width: 16px; height: 11px; border-radius: 3px; background: #ffe14d; transform: skewX(-12deg); }
+    .zone.near { border-color: var(--ink); background: rgba(255,225,77,.45); }
+    .mark { width: 16px; height: 11px; border-radius: 3px; background: var(--marker); transform: skewX(-12deg); }
     .panel .mark { width: 18px; height: 12px; border-radius: 3px; }
-    .panel { position: fixed; left: 0; top: 0; z-index: 2147483646; width: 290px; background: #fff;
-      border: 1px solid #e3e2db; border-radius: 14px; box-shadow: 0 18px 50px -14px rgba(25,28,46,.45);
+    .panel { position: fixed; left: 0; top: 0; z-index: 2147483646; width: 290px; background: var(--sheet);
+      border: 1px solid var(--rule); border-radius: 14px; box-shadow: 0 18px 50px -14px var(--shadow);
       animation: rise .15s ease-out; overflow: hidden; }
-    .panel header { display: flex; align-items: center; gap: 8px; padding: 12px 14px 10px; font-weight: 650; }
-    .panel header .x { margin-left: auto; color: #646879; font-size: 18px; line-height: 1; padding: 2px 6px; border-radius: 5px; }
-    .panel header .x:hover { background: #f1f1ec; color: #191c2e; }
-    .panel .hint { padding: 0 14px 12px; color: #646879; font-size: 13px; }
-    .panel .primary { display: block; width: calc(100% - 28px); margin: 0 14px 12px; padding: 10px 12px; border-radius: 9px;
-      background: #191c2e; color: #fafaf7; font-weight: 600; text-align: left; }
-    .panel .primary:hover { background: #2f45c4; }
+    .panel header { display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 16px; font-weight: 650; }
+    .panel header .theme { margin-left: auto; display: flex; color: var(--pencil); padding: 8px; border-radius: 8px; }
+    .panel header .theme:hover { background: var(--wash); color: var(--ink); }
+    .panel header .x { color: var(--pencil); width: 32px; height: 32px; margin-left: -8px; font-size: 18px; line-height: 1; border-radius: 8px; }
+    .panel header .x:hover { background: var(--wash); color: var(--ink); }
+    .panel .hint { padding: 0 16px 16px; color: var(--pencil); font-size: 13px; }
+    .panel .primary { display: block; width: calc(100% - 32px); margin: 0 16px 16px; padding: 12px; border-radius: 8px;
+      background: var(--ink); color: var(--paper); font-weight: 600; text-align: left; }
+    .panel .primary:hover { background: var(--blue); }
     .panel .primary small { display: block; font-weight: 400; opacity: .7; font-size: 12px; }
-    .panel .note { margin: -4px 14px 12px; font-size: 12px; color: #c4362c; }
-    .panel .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 9px 14px;
-      border-top: 1px solid #e3e2db; }
-    .panel select { border: 1px solid #e3e2db; border-radius: 6px; padding: 3px 6px; background: #fff; }
-    .panel .link { color: #2f45c4; font-weight: 550; }
+    .panel .note { margin: -8px 16px 16px; font-size: 12px; color: var(--red); }
+    .panel .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; padding: 0 16px;
+      border-top: 1px solid var(--rule); }
+    .panel select { border: 1px solid var(--rule); border-radius: 8px; height: 32px; padding: 0 8px; background: var(--sheet); }
+    .panel .link { color: var(--blue); font-weight: 550; }
     .panel .link:hover { text-decoration: underline; }
     .panel .count { font-weight: 650; }
-    .panel footer { display: flex; justify-content: space-between; padding: 9px 14px; background: #fafaf7;
-      border-top: 1px solid #e3e2db; font-size: 13px; }
-    .panel footer button { color: #646879; }
-    .panel footer button:hover { color: #191c2e; text-decoration: underline; }
+    .panel footer { display: flex; justify-content: space-between; align-items: center; height: 40px; padding: 0 16px; background: var(--paper);
+      border-top: 1px solid var(--rule); font-size: 13px; }
+    .panel footer button { color: var(--pencil); }
+    .panel footer button:hover { color: var(--ink); text-decoration: underline; }
     @media (prefers-reduced-motion: reduce) { .wrap, .pill, .panel { animation: none; } .pill.settling { transition: none; } }
   `;
 
   let bubbleLayer = null;
   let dockLayer = null;
+  let theme = 'light';
+
+  function setTheme(value) {
+    theme = value === 'dark' ? 'dark' : 'light';
+    if (!host) return;
+    host.dataset.theme = theme;
+    const toggle = shadow.querySelector('.theme');
+    if (toggle) S.showTheme(toggle, theme);
+  }
 
   function ensureHost() {
     if (host) return;
@@ -293,6 +307,7 @@
     host.id = 'scrollingo-host';
     host.dir = 'ltr';
     host.lang = 'en';
+    host.dataset.theme = theme;
     shadow = host.attachShadow({ mode: 'open' });
     const style = el('style');
     style.textContent = UI_CSS;
@@ -341,8 +356,6 @@
 
   async function translateAt(text, range) {
     if (!alive()) return;
-    // Scrollingo's reader sets the language after this script has loaded.
-    if (!pageLang) pageLang = (document.documentElement.lang || '').toLowerCase().split(/[-_]/)[0] || null;
     ensureHost();
     setHighlight('scrollingo-hover', []);
     setHighlight('scrollingo-active', range);
@@ -359,14 +372,18 @@
     requestAnimationFrame(positionBubble);
 
     const context = sentenceFor(range);
+    // The site may move to another page while we wait for answers.
+    const sourceUrl = location.href;
+    const samePage = () => sourceUrl.split('#')[0] === pageUrl();
     const cfg = await chrome.storage.local.get(['targetLang', 'autoSpeak', 'autoSave']);
     const targetLang = cfg.targetLang || 'en';
-    if (!pageLang && context && context !== text) {
+    if (!pageLang() && context && context !== text) {
       const detected = await translate(context, targetLang, 'auto');
-      if (!detected.error && detected.sourceLang && detected.sourceLang !== 'auto') pageLang = detected.sourceLang;
+      if (samePage() && !detected.error && detected.sourceLang && detected.sourceLang !== 'auto') detectedLang = detected.sourceLang;
     }
     // Translating "from English to English" is a no-op, so fall back to auto there.
-    const sourceLang = pageLang && pageLang !== targetLang ? pageLang : 'auto';
+    const from = pageLang();
+    const sourceLang = from && from !== targetLang ? from : 'auto';
     const result = await translate(text, targetLang, sourceLang);
     if (bubble !== mine) return; // user clicked something else meanwhile
 
@@ -382,7 +399,7 @@
     const trans = el('div', 'trans', chosen);
     body.replaceWith(trans);
 
-    const entry = { word: text, translation: chosen, sourceLanguage: lang, targetLanguage: targetLang, context };
+    const entry = { word: text, translation: chosen, sourceLanguage: lang, targetLanguage: targetLang, context, sourceUrl };
     const autoSave = cfg.autoSave !== false;
     /** Run a change to the saved words; if it fails, say so in the bubble. */
     const problem = el('div', 'status err', 'Couldn’t save that change. Try again.');
@@ -410,11 +427,12 @@
     } else if (autoSave) {
       isSaved = await attempt(() => saveWord(entry));
     }
-    if (isSaved) markSaved(range, true);
+    if (isSaved && samePage()) markSaved(range, true);
+    if (bubble !== mine) return;
 
-    const alts = el('div', 'alts');
-    for (const alt of [result.translation, ...(result.alternatives || [])].filter((a, i, all) => all.indexOf(a) === i)) {
-      if (result.alternatives?.length) {
+    const alts = result.alternatives?.length ? el('div', 'alts') : null;
+    if (alts) {
+      for (const alt of new Set([result.translation, ...result.alternatives])) {
         alts.append(
           button(alt === chosen ? 'alt on' : 'alt', alt, 'Use this meaning', async (b) => {
             if (isSaved && !(await attempt(() => S.change('updateWord', { key: S.wordKey(entry), changes: { translation: alt, targetLanguage: targetLang } })))) return;
@@ -453,7 +471,7 @@
       saveState
     );
 
-    box.insertBefore(alts, caret);
+    if (alts) box.insertBefore(alts, caret);
     box.insertBefore(foot, caret);
     requestAnimationFrame(positionBubble);
     if (cfg.autoSpeak) speak(text, lang);
@@ -478,14 +496,15 @@
 
   let audioCtx = null;
   let playing = null;
+  let lastSpoken = 0;
 
   /** Play mp3 data through Web Audio, which a page's own security rules can't block. */
-  async function playAudio(base64) {
+  async function playAudio(base64, replaced) {
     try {
       audioCtx ??= new AudioContext();
       if (audioCtx.state === 'suspended') await audioCtx.resume();
       const buffer = await audioCtx.decodeAudioData(Uint8Array.from(atob(base64), (c) => c.charCodeAt(0)).buffer);
-      playing?.stop();
+      if (replaced()) return true;
       playing = audioCtx.createBufferSource();
       playing.buffer = buffer;
       playing.connect(audioCtx.destination);
@@ -497,14 +516,18 @@
   }
 
   async function speak(text, lang) {
+    const mine = ++lastSpoken;
+    const replaced = () => mine !== lastSpoken; // another word was asked for meanwhile
     window.speechSynthesis?.cancel();
-    const { voices = {}, azureKey, azureRegion } = alive() ? await chrome.storage.local.get(['voices', 'azureKey', 'azureRegion']) : {};
-    if (azureKey && azureRegion) {
-      const res = await chrome.runtime.sendMessage({ action: 'speak', text, lang }).catch(() => null);
-      if (res?.audio && (await playAudio(res.audio))) return;
-    }
+    playing?.stop();
+    playing = null;
+    if (!alive()) return;
+    // The service worker has the Azure key, if there is one. Websites' tabs never load it.
+    const res = await chrome.runtime.sendMessage({ action: 'speak', text, lang }).catch(() => null);
+    if (replaced() || (res?.audio && (await playAudio(res.audio, replaced)))) return;
     // No Azure key, or it failed: the computer's own voice.
-    if (!window.speechSynthesis) return;
+    const { voices = {} } = await chrome.storage.local.get('voices');
+    if (replaced() || !window.speechSynthesis) return;
     const u = new SpeechSynthesisUtterance(text);
     u.lang = S.ttsTag(lang);
     u.rate = 0.92;
@@ -530,7 +553,6 @@
         easeFactor: 2.5,
         interval: 0,
         reviewCount: 0,
-        sourceUrl: location.href,
       },
     });
   }
@@ -539,6 +561,15 @@
   // turned on for, ignoring #fragments.
   let activeUrl = null;
   const pageUrl = () => location.href.split('#')[0];
+
+  /** Forget the last page's words and language, on sites that change page without loading. */
+  function startPage() {
+    activeUrl = pageUrl();
+    detectedLang = null;
+    savedRanges.length = 0;
+    hideBubble();
+    loadSavedWords();
+  }
 
   function setActive(on) {
     if (active === !!on) return;
@@ -707,9 +738,12 @@
     panel.setAttribute('aria-label', 'Scrollingo');
 
     const header = el('header');
+    const themeButton = button('theme', '', null, () => S.toggleTheme(theme));
+    S.showTheme(themeButton, theme);
     header.append(
       el('span', 'mark'),
       el('span', '', 'Scrollingo is on'),
+      themeButton,
       button('x', '×', 'Close', () => {
         dockOpen = false;
         renderDock();
@@ -791,7 +825,7 @@
     return {
       title: (title || location.hostname).slice(0, 200),
       content: blocks.join('\n\n').slice(0, 100_000),
-      language: pageLang,
+      language: pageLang(),
       url: location.href,
     };
   }
@@ -875,16 +909,18 @@
   });
 
   chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
-    if (msg.action === 'ping' || msg.action === 'getState') sendResponse({ ok: true, active });
+    if (msg.action === 'ping') sendResponse({ ok: true, active });
     else if (msg.action === 'toggle') {
       if (!READER) setActive(!active);
       sendResponse({ ok: true, active });
     } else if (msg.action === 'urlChanged') {
       if (!active || READER) return;
       if (!alwaysOn && activeUrl !== pageUrl()) setActive(false);
-      else chrome.runtime.sendMessage({ action: 'activeChanged', active }).catch(() => {});
-    }
-    else if (msg.action === 'extract') {
+      else {
+        chrome.runtime.sendMessage({ action: 'activeChanged', active }).catch(() => {});
+        if (activeUrl !== pageUrl()) startPage();
+      }
+    } else if (msg.action === 'extract') {
       sendResponse(extractPage());
     }
   });
@@ -895,6 +931,7 @@
       dockPos = changes.dockPos.newValue;
       placeDock();
     }
+    if (changes.theme) setTheme(changes.theme.newValue);
     if (changes.alwaysOn) {
       alwaysOn = !!changes.alwaysOn.newValue;
       if (!READER) setActive(alwaysOn);
@@ -908,7 +945,8 @@
   // ── Startup ────────────────────────────────────────────────────────────────
 
   let alwaysOn = false;
-  chrome.storage.local.get('alwaysOn').then((cfg) => {
+  chrome.storage.local.get(['alwaysOn', 'theme']).then((cfg) => {
+    setTheme(cfg.theme);
     alwaysOn = !!cfg.alwaysOn;
     if (READER || alwaysOn) setActive(true);
   });

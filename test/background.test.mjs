@@ -36,7 +36,7 @@ function start(data = {}) {
           Object.assign(state.data, structuredClone(values));
         },
         async remove(keys) {
-          for (const k of keys) delete state.data[k];
+          for (const k of [keys].flat()) delete state.data[k];
         },
       },
     },
@@ -105,6 +105,20 @@ test('the backup service is used when Google fails or hangs', async () => {
   assert.equal(res.translation, 'dog');
   assert.equal(signals.length, 2);
   assert.ok(signals.every((s) => s instanceof AbortSignal));
+});
+
+test('a page kept by the oldest versions moves into the library once', async () => {
+  const app = start({ library: [{ id: 'd-1', url: 'https://a.example/' }], readerDoc: { title: 'Old', url: 'https://old.example/', content: 'text' } });
+  await app.on.installed();
+  await app.on.installed();
+  assert.deepEqual(app.data.library.map((d) => d.url), ['https://a.example/', 'https://old.example/']);
+  assert.equal('readerDoc' in app.data, false);
+});
+
+test('an old reader page without an address is kept too', async () => {
+  const app = start({ library: [{ id: 'd-1', url: null }], readerDoc: { title: 'Old', url: null, content: 'text' } });
+  await app.on.installed();
+  assert.deepEqual(app.data.library.map((d) => d.id), ['d-1', 'd-old']);
 });
 
 test('texts can be added to and removed from the library', async () => {

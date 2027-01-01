@@ -1,25 +1,31 @@
 <!DOCTYPE html>
-<html>
+<html class="scrollingo-page">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Scrollingo reader</title>
   <link rel="stylesheet" href="content.css" />
   <link rel="icon" href="icons/icon32.png" />
+  <link rel="stylesheet" href="palette.css" />
   <link rel="stylesheet" href="page.css" />
+  <script src="shared.js"></script>
+  <script src="theme.js"></script>
   <style>
-    .bar .size button { padding: 2px 8px; border: 1px solid var(--rule); border-radius: 6px; background: var(--sheet); font-size: 14px; }
+    .bar .size { display: flex; gap: 4px; }
+    .bar .size button { height: 32px; padding: 0 12px; border: 1px solid var(--rule); border-radius: 8px; background: var(--sheet); font-size: 14px; }
     .bar .size button:hover { background: var(--wash); }
-    article { max-width: 40rem; margin: 0 auto; padding: 48px 24px 120px; }
+    article { max-width: 40rem; margin: 0 auto; padding: 48px 24px 128px; }
     .meta { color: var(--pencil); font-size: 14px; margin-bottom: 8px; }
     .meta a { color: inherit; }
-    h1 { font: 600 2.1rem/1.2 var(--reading); margin-bottom: 14px; }
+    h1 { font: 600 2.1rem/1.2 var(--reading); margin-bottom: 16px; }
     .hint { color: var(--pencil); font-size: 14px; padding-bottom: 24px; margin-bottom: 32px; border-bottom: 1px solid var(--rule); }
     .text { font-family: var(--reading); font-size: var(--size, 1.25rem); line-height: 1.8; }
     .text p { margin-bottom: 1.1em; }
     .empty { max-width: 28rem; margin: 20vh auto 0; padding: 0 24px; }
     .empty h1 { font-size: 1.6rem; }
     .empty p { color: var(--pencil); }
+    /* A softer marker behind light text; other sites keep the bright one. */
+    html[data-theme="dark"] *::highlight(scrollingo-saved) { background-color: #5c5220; color: #eceae2; }
     [dir="auto"] { unicode-bidi: plaintext; }
   </style>
 </head>
@@ -36,9 +42,9 @@
       <button id="smaller" aria-label="Smaller text">A−</button>
       <button id="bigger" aria-label="Bigger text">A+</button>
     </span>
+    <button class="theme" id="theme"></button>
   </header>
   <article id="article"></article>
-  <script src="shared.js"></script>
   <script src="reader.js"></script>
   <script src="content.js"></script>
 </body>

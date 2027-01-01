@@ -1,61 +1,66 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="scrollingo-page">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Scrollingo settings</title>
+  <link rel="icon" href="icons/icon32.png" />
+  <link rel="stylesheet" href="palette.css" />
+  <link rel="stylesheet" href="page.css" />
+  <script src="shared.js"></script>
+  <script src="theme.js"></script>
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    body { background: #fafaf7; color: #191c2e; font: 15px/1.5 ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-      -webkit-font-smoothing: antialiased; }
-    main { max-width: 560px; margin: 0 auto; padding: 48px 20px 80px; }
-    img { height: 24px; display: block; margin-bottom: 36px; }
-    h1 { font: 600 30px/1.2 Georgia, 'Times New Roman', serif; margin-bottom: 8px; }
-    .lead { color: #646879; margin-bottom: 32px; }
-    .status { display: flex; align-items: center; gap: 14px; padding: 16px 18px; background: #fff; border: 1px solid #e3e2db;
+    main { max-width: 560px; margin: 0 auto; padding: 48px 24px 96px; }
+    h1 { font: 600 30px/1.2 var(--reading); margin-bottom: 8px; }
+    .lead { color: var(--pencil); margin-bottom: 32px; }
+    .status { display: flex; align-items: center; gap: 16px; padding: 16px 20px; background: var(--sheet); border: 1px solid var(--rule);
       border-radius: 12px; margin-bottom: 32px; }
-    .status .mark { width: 22px; height: 14px; border-radius: 3px; background: #e3e2db; transform: skewX(-12deg); flex-shrink: 0; }
-    .status.on .mark { background: #ffe14d; }
+    .status .mark { width: 22px; height: 14px; border-radius: 3px; background: var(--rule); transform: skewX(-12deg); flex-shrink: 0; }
+    .status.on .mark { background: var(--marker); }
     .status p { flex: 1; }
-    .status small { display: block; color: #646879; font-size: 13px; }
-    h2 { font-size: 15px; font-weight: 650; margin: 28px 0 6px; }
-    .row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 0; border-bottom: 1px solid #e3e2db; }
-    .row small { display: block; color: #646879; font-size: 13px; }
-    select, input[type=url], input[type=text], input[type=password] { font: inherit; border: 1px solid #e3e2db; border-radius: 7px; padding: 6px 9px; background: #fff; color: inherit; }
-    input[type=url], input[type=text], input[type=password] { width: 240px; }
-    select:focus, input:focus { outline: 2px solid #2f45c4; outline-offset: 1px; }
-    .switch { position: relative; width: 40px; height: 23px; flex-shrink: 0; }
+    .status small { display: block; color: var(--pencil); font-size: 13px; }
+    h2 { font-size: 15px; font-weight: 650; margin: 40px 0 4px; }
+    .row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 0; min-height: 64px; border-bottom: 1px solid var(--rule); }
+    .row small { display: block; color: var(--pencil); font-size: 13px; }
+    select, input[type=url], input[type=text], input[type=password] { font: inherit; border: 1px solid var(--rule); border-radius: 8px; height: 40px; padding: 0 12px; background: var(--sheet); color: inherit; }
+    input[type=url], input[type=text], input[type=password] { width: 240px; flex-shrink: 0; }
+    select:focus, input:focus { outline: 2px solid var(--blue); outline-offset: 1px; }
+    .switch { position: relative; width: 40px; height: 24px; flex-shrink: 0; }
     .switch input { position: absolute; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
-    .switch span { position: absolute; inset: 0; border-radius: 99px; background: #e3e2db; transition: background .15s; pointer-events: none; }
-    .switch span::after { content: ''; position: absolute; top: 3px; left: 3px; width: 17px; height: 17px; border-radius: 50%;
-      background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.2); transition: transform .15s; }
-    .switch input:checked + span { background: #191c2e; }
-    .switch input:checked + span::after { transform: translateX(17px); }
-    .switch input:focus-visible + span { outline: 2px solid #2f45c4; outline-offset: 2px; }
-    button { font: inherit; cursor: pointer; border: 0; border-radius: 8px; padding: 8px 14px; font-weight: 600; }
-    .dark { background: #191c2e; color: #fafaf7; }
-    .dark:hover { background: #2f45c4; }
-    .plain { background: #fff; border: 1px solid #e3e2db; color: #191c2e; }
-    .plain:hover { background: #f1f1ec; }
-    .actions { display: flex; gap: 10px; margin-top: 18px; }
-    .note { color: #646879; font-size: 14px; margin: 0 0 6px; }
+    .switch span { position: absolute; inset: 0; border-radius: 99px; background: var(--rule); transition: background .15s; pointer-events: none; }
+    .switch span::after { content: ''; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%;
+      background: var(--sheet); box-shadow: 0 1px 2px var(--shadow); transition: transform .15s; }
+    .switch input:checked + span { background: var(--ink); }
+    .switch input:checked + span::after { transform: translateX(16px); }
+    .switch input:focus-visible + span { outline: 2px solid var(--blue); outline-offset: 2px; }
+    .actions { display: flex; gap: 8px; margin-top: 16px; }
+    .note { color: var(--pencil); font-size: 14px; margin: 0 0 8px; }
     .voice { display: flex; gap: 8px; align-items: center; }
     .voice #voice { flex: 1; width: 0; min-width: 0; text-overflow: ellipsis; }
     .row.stack { flex-wrap: wrap; }
-    .row.stack .voice { flex-basis: 100%; min-width: 0; max-width: 100%; margin-top: 4px; }
-    kbd { font: inherit; font-size: 13px; background: #f1f1ec; border: 1px solid #e3e2db; border-radius: 4px; padding: 0 5px; }
+    .row.stack .voice { flex-basis: 100%; min-width: 0; max-width: 100%; }
   </style>
 </head>
 <body>
+  <header class="bar">
+    <a class="logo" href="app.html#library"><img src="icons/logo-dark.png" alt="Scrollingo" /></a>
+    <nav>
+      <a href="app.html#library">Library</a>
+      <a href="app.html#review">Review</a>
+      <a href="app.html#words">Words</a>
+    </nav>
+    <span class="spacer"></span>
+    <a class="quiet" href="settings.html" aria-current="page">Settings</a>
+    <button class="theme" id="theme"></button>
+  </header>
   <main>
-    <img src="icons/logo-dark.png" alt="Scrollingo" />
     <h1>Settings</h1>
     <p class="lead">Click the Scrollingo icon in your toolbar, or press <kbd>Alt</kbd>+<kbd>S</kbd>, to turn it on for the page you’re on.</p>
 
     <div class="status" id="status">
       <span class="mark"></span>
       <p><strong id="status-title">On for one page at a time</strong><small id="status-sub">Click the Scrollingo icon to turn it on for the page you’re on. It turns off when you leave.</small></p>
-      <button class="dark" id="toggle">Turn on everywhere</button>
+      <button class="btn dark" id="toggle">Turn on everywhere</button>
     </div>
 
     <h2>Translating</h2>
@@ -76,7 +81,7 @@
       <span class="voice">
         <select id="voice-lang" aria-label="Language"></select>
         <select id="voice"></select>
-        <button class="plain" id="voice-test">Listen</button>
+        <button class="btn plain" id="voice-test">Listen</button>
       </span>
     </div>
 
@@ -96,11 +101,10 @@
       <span><strong id="vocab-count">0</strong> saved, <strong id="due-count">0</strong> ready to review</span>
     </div>
     <div class="actions">
-      <button class="dark" id="open-review">Review flashcards</button>
-      <button class="plain" id="open-vocab">See all words</button>
+      <button class="btn dark" id="open-review">Review flashcards</button>
+      <button class="btn plain" id="open-vocab">See all words</button>
     </div>
   </main>
-  <script src="shared.js"></script>
   <script src="settings.js"></script>
 </body>
 </html>
