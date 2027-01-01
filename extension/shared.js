@@ -36,6 +36,42 @@ globalThis.SCROLLINGO = {
     return hit ? hit[1] : base.toUpperCase();
   },
 
+  // Chinese, Japanese, Thai and a few others don't put spaces between words.
+  UNSPACED: /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}]/u,
+  segmenter: new Intl.Segmenter(undefined, { granularity: 'word' }),
+
+  /** The words in a text, as [{ text, index }]. */
+  words(text) {
+    const found = [];
+    for (const m of text.matchAll(/[\p{L}\p{M}\p{N}]+(?:['’][\p{L}\p{M}]+)*/gu)) {
+      if (!this.UNSPACED.test(m[0])) {
+        found.push({ text: m[0], index: m.index });
+        continue;
+      }
+      for (const s of this.segmenter.segment(m[0])) {
+        if (s.isWordLike) found.push({ text: s.segment, index: m.index + s.index });
+      }
+    }
+    return found;
+  },
+
+  /**
+   * Where a saved word or phrase is in its sentence, as { index, length }, or null.
+   * Whole words first, so "el" isn't found inside "Ella".
+   */
+  locate(sentence, word) {
+    if (!word) return null;
+    if (this.UNSPACED.test(word)) {
+      const hit = this.words(sentence).find((w) => w.text === word);
+      if (hit) return { index: hit.index, length: word.length };
+    }
+    const literal = word.replace(/[\\^$.*+?()[\]{}|/]/g, '\\$&');
+    const m =
+      new RegExp(`(?<![\\p{L}\\p{M}\\p{N}])${literal}(?![\\p{L}\\p{M}\\p{N}])`, 'iu').exec(sentence) ||
+      new RegExp(literal, 'iu').exec(sentence);
+    return m && { index: m.index, length: m[0].length };
+  },
+
   /** Identifies a saved word: one entry per word and language. */
   wordKey(w) {
     return `${w.sourceLanguage}:${String(w.word).trim().toLowerCase()}`;

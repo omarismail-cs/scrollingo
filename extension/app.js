@@ -45,12 +45,13 @@ const intervalLabel = (days) => (days < 1 ? 'again soon' : days === 1 ? '1 day' 
 
 /** The sentence with the word marked (or blanked out). */
 function contextWith(context, word, blank) {
-  const at = context.toLowerCase().indexOf(word.toLowerCase());
-  if (at < 0) return null;
+  const at = S.locate(context, word);
+  if (!at) return null;
+  const end = at.index + at.length;
   return [
-    context.slice(0, at),
-    blank ? h('span', { class: 'gap', 'aria-label': 'missing word' }, ' ') : h('mark', {}, context.slice(at, at + word.length)),
-    context.slice(at + word.length),
+    context.slice(0, at.index),
+    blank ? h('span', { class: 'gap', 'aria-label': 'missing word' }, '\u00a0') : h('mark', {}, context.slice(at.index, end)),
+    context.slice(end),
   ];
 }
 
@@ -66,6 +67,9 @@ async function renderLibrary() {
     : h('div', { class: 'empty' },
         h('strong', {}, 'Nothing here yet'),
         'On any article, click the Scrollingo icon, then “Read this page in Scrollingo” in the pill. Or paste a text you want to read.');
+
+  // Someone is pasting a text: update the list and leave the form alone.
+  if (main.querySelector('form.add')) return main.querySelector('.docs, .empty').replaceWith(list);
 
   function toggleForm() {
     if (form) {
@@ -132,6 +136,12 @@ async function renderReview() {
 
   if (!session) session = { queue: words.filter((w) => S.isDue(w)).map(S.wordKey), done: 0, revealed: false };
   session.queue = session.queue.filter((k) => byKey.has(k));
+  // Words saved or due since the session started join the end. Not while a grade
+  // is being stored: that word still looks due.
+  if (!session.grading) {
+    const queued = new Set(session.queue);
+    session.queue.push(...words.filter((w) => S.isDue(w)).map(S.wordKey).filter((k) => !queued.has(k)));
+  }
 
   const modes = h('div', { class: 'modes', role: 'group', 'aria-label': 'Card style' },
     [['gap', 'Fill the gap'], ['word', 'Show the word']].map(([mode, label]) =>
@@ -201,7 +211,7 @@ async function grade(card, g) {
 }
 
 document.addEventListener('keydown', (e) => {
-  if (view() !== 'review' || !session || session.grading || e.target.closest('input, textarea, select')) return;
+  if (view() !== 'review' || !session?.queue.length || session.grading || e.target.closest('input, textarea, select')) return;
   if (!session.revealed && (e.key === ' ' || e.key === 'Enter')) {
     e.preventDefault();
     reveal();
@@ -214,28 +224,40 @@ document.addEventListener('keydown', (e) => {
 
 let search = '';
 
+/** The word list. The search box stays in place; only what's below it is redrawn. */
 async function renderWords() {
   const words = (await getWords()).sort((a, b) => (b.addedAt || 0) - (a.addedAt || 0));
   const q = search.trim().toLowerCase();
   const shown = q ? words.filter((w) => `${w.word} ${w.translation} ${w.context || ''}`.toLowerCase().includes(q)) : words;
 
-  const input = h('input', { class: 'field', type: 'search', placeholder: 'Search your words', value: search, 'aria-label': 'Search',
-    oninput: (e) => {
-      search = e.target.value;
-      renderWords().then(() => {
-        const box = main.querySelector('input[type=search]');
-        box.focus();
-        box.setSelectionRange(box.value.length, box.value.length);
-      });
-    } });
-  const head = h('div', { class: 'head' },
-    h('div', {}, h('h1', {}, 'Your words'), h('p', { class: 'lead' }, `${words.length} saved. Edit a translation by clicking it.`)),
-    h('div', { class: 'tools' }, input, h('button', { class: 'btn plain', onclick: () => exportCsv(words), disabled: !words.length }, 'Export CSV')));
+  const results = h('div', { class: 'results' }, wordResults(words, shown));
+  const lead = `${words.length} saved. Edit a translation by clicking it.`;
 
-  if (!words.length) {
-    return main.replaceChildren(head, h('div', { class: 'empty' }, h('strong', {}, 'No words yet'),
-      'Words you click on any page are saved here with the sentence they came from.'));
+  const old = main.querySelector('.results');
+  if (old) {
+    main.querySelector('.lead').textContent = lead;
+    main.querySelector('.export').disabled = !words.length;
+    return old.replaceWith(results);
   }
+  main.replaceChildren(
+    h('div', { class: 'head' },
+      h('div', {}, h('h1', {}, 'Your words'), h('p', { class: 'lead' }, lead)),
+      h('div', { class: 'tools' },
+        h('input', { class: 'field', type: 'search', placeholder: 'Search your words', value: search, 'aria-label': 'Search',
+          oninput: (e) => {
+            search = e.target.value;
+            renderWords();
+          } }),
+        h('button', { class: 'btn plain export', onclick: async () => exportCsv(await getWords()), disabled: !words.length }, 'Export CSV'))),
+    results);
+}
+
+function wordResults(words, shown) {
+  if (!words.length) {
+    return h('div', { class: 'empty' }, h('strong', {}, 'No words yet'),
+      'Words you click on any page are saved here with the sentence they came from.');
+  }
+  if (!shown.length) return h('div', { class: 'empty' }, `No words match “${search}”.`);
   const now = Date.now();
   const rows = shown.map((w) => {
     const key = S.wordKey(w);
@@ -252,10 +274,9 @@ async function renderWords() {
       h('td', {}, h('button', { class: 'del', title: `Delete ${w.word}`, 'aria-label': `Delete ${w.word}`,
         onclick: () => change('removeWord', { key }) }, '×')));
   });
-  main.replaceChildren(head,
-    shown.length
-      ? h('table', {}, h('thead', {}, h('tr', {}, ['Word', 'Translation', 'Where you found it', 'Next review', ''].map((t) => h('th', {}, t)))), h('tbody', {}, rows))
-      : h('div', { class: 'empty' }, `No words match “${search}”.`));
+  return h('table', {},
+    h('thead', {}, h('tr', {}, ['Word', 'Translation', 'Where you found it', 'Next review', ''].map((t) => h('th', {}, t)))),
+    h('tbody', {}, rows));
 }
 
 function exportCsv(words) {
@@ -290,10 +311,16 @@ window.addEventListener('hashchange', () => {
   if (view() === 'review') session = null;
   render();
 });
-chrome.storage.onChanged.addListener((changes, area) => {
-  if (area !== 'local') return;
+function refresh() {
   // Don't redraw the word list under someone typing a translation.
   if (view() === 'words' && document.activeElement?.classList.contains('tr')) return;
-  if (changes.savedWords || changes.library || changes.reviewMode) render();
+  render();
+}
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === 'local' && (changes.savedWords || changes.library || changes.reviewMode)) refresh();
+});
+// Cards come due while the tab is in the background.
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) refresh();
 });
 render();

@@ -5,13 +5,13 @@
 
   const S = globalThis.SCROLLINGO;
   const WORD_CHAR = /[\p{L}\p{M}\p{N}'’]/u;
-  const WORD_RE = /[\p{L}\p{M}\p{N}]+(?:['’][\p{L}\p{M}]+)*/gu;
   // Form controls, media and editable areas are left alone so the page keeps working.
   // Links are translatable with Alt+click; a plain click still follows the link.
   const NO_TRANSLATE =
     'input, textarea, select, button, [contenteditable=""], [contenteditable="true"], iframe, canvas, svg, video, audio, script, style, noscript';
   const BLOCK = 'p, li, blockquote, h1, h2, h3, h4, h5, h6, td, th, dd, dt, figcaption, article, section, div';
   const SENTENCE_END = /[.!?。！？…]/;
+  const SENTENCE_END_UNSPACED = /[。！？]/; // no space follows these
   const HAS_HIGHLIGHTS = typeof CSS !== 'undefined' && 'highlights' in CSS && typeof Highlight === 'function';
 
   // Set by reader.html: the extension's own reading page is always clickable.
@@ -63,6 +63,9 @@
     return !!elem.closest(NO_TRANSLATE);
   }
 
+  /** In the reader only the title and text are for translating, not its buttons and hints. */
+  const readingPart = (node) => (READER ? elementOf(node)?.closest('article:not(.empty) > h1, .text') : document);
+
   // ── Highlights (CSS Custom Highlight API: no page DOM is modified) ─────────
 
   function setHighlight(name, ranges) {
@@ -84,17 +87,17 @@
     if (savedHere.size) {
       const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, {
         acceptNode: (n) =>
-          n.textContent.trim() && !blocked(n) && n.parentElement.offsetParent !== null
+          n.textContent.trim() && !blocked(n) && readingPart(n) && n.parentElement.offsetParent !== null
             ? NodeFilter.FILTER_ACCEPT
             : NodeFilter.FILTER_REJECT,
       });
       for (let node = walker.nextNode(); node && ranges.length < 2000; node = walker.nextNode()) {
-        for (const m of node.textContent.matchAll(WORD_RE)) {
-          const sentences = savedHere.get(m[0].toLowerCase());
+        for (const w of S.words(node.textContent)) {
+          const sentences = savedHere.get(w.text.toLowerCase());
           if (!sentences) continue;
           const r = new Range();
-          r.setStart(node, m.index);
-          r.setEnd(node, m.index + m[0].length);
+          r.setStart(node, w.index);
+          r.setEnd(node, w.index + w.text.length);
           if (sentences.has(sentenceFor(r))) ranges.push(r);
         }
       }
@@ -149,7 +152,7 @@
     if (blocked(document.elementFromPoint(x, y))) return null;
     const caret = caretRange(x, y);
     const node = caret?.startContainer;
-    if (!node || node.nodeType !== Node.TEXT_NODE || blocked(node)) return null;
+    if (!node || node.nodeType !== Node.TEXT_NODE || blocked(node) || !readingPart(node)) return null;
 
     const text = node.textContent || '';
     let s = caret.startOffset;
@@ -158,16 +161,22 @@
     while (e < text.length && WORD_CHAR.test(text[e])) e++;
     while (s < e && /['’]/.test(text[s])) s++;
     while (e > s && /['’]/.test(text[e - 1])) e--;
-    if (s === e || e - s > 60) return null;
 
-    const range = document.createRange();
-    range.setStart(node, s);
-    range.setEnd(node, e);
-    // caretRangeFromPoint snaps to the nearest text even in empty space; make sure we're on it.
-    const onWord = [...range.getClientRects()].some(
-      (r) => x >= r.left - 1 && x <= r.right + 1 && y >= r.top - 1 && y <= r.bottom + 1
-    );
-    return onWord ? { text: text.slice(s, e), range } : null;
+    // Usually one word; several when the language doesn't put spaces between them.
+    for (const w of S.words(text.slice(s, e))) {
+      const start = s + w.index;
+      const end = start + w.text.length;
+      if (caret.startOffset < start || caret.startOffset > end || w.text.length > 60) continue;
+      const range = document.createRange();
+      range.setStart(node, start);
+      range.setEnd(node, end);
+      // caretRangeFromPoint snaps to the nearest text even in empty space; make sure we're on it.
+      const onWord = [...range.getClientRects()].some(
+        (r) => x >= r.left - 1 && x <= r.right + 1 && y >= r.top - 1 && y <= r.bottom + 1
+      );
+      if (onWord) return { text: w.text, range };
+    }
+    return null;
   }
 
   /** The sentence around a range, saved with the word as flashcard context. */
@@ -182,10 +191,11 @@
     const len = range.toString().length;
 
     let s = at;
-    while (s > 0 && !(SENTENCE_END.test(text[s - 1]) && /\s/.test(text[s] || ' '))) s--;
+    while (s > 0 && !SENTENCE_END_UNSPACED.test(text[s - 1]) && !(SENTENCE_END.test(text[s - 1]) && /\s/.test(text[s] || ' '))) s--;
+    while (s > 0 && s < at && /[”」』）]/.test(text[s])) s++; // closes the sentence before
     let e = at + len;
     while (e < text.length && !SENTENCE_END.test(text[e])) e++;
-    while (e < text.length && /[.!?。！？…"'»”)]/.test(text[e])) e++;
+    while (e < text.length && /[.!?。！？…"'»”)」』）]/.test(text[e])) e++;
     const clean = (str) => str.replace(/\s+/g, ' ').trim();
     const sentence = clean(text.slice(s, e));
     return sentence.length > 300 ? clean(text.slice(Math.max(0, at - 120), at + len + 120)) : sentence;
@@ -391,9 +401,12 @@
     };
     const existing = await findWord(entry);
     let isSaved = !!existing;
-    if (existing) {
+    if (existing && (existing.targetLanguage || targetLang) === targetLang) {
       chosen = existing.translation;
       trans.textContent = chosen;
+    } else if (existing) {
+      // Saved while translating into another language: same card, new translation.
+      if (autoSave) await attempt(() => S.change('updateWord', { key: S.wordKey(entry), changes: { translation: chosen, targetLanguage: targetLang } }));
     } else if (autoSave) {
       isSaved = await attempt(() => saveWord(entry));
     }
@@ -404,7 +417,7 @@
       if (result.alternatives?.length) {
         alts.append(
           button(alt === chosen ? 'alt on' : 'alt', alt, 'Use this meaning', async (b) => {
-            if (isSaved && !(await attempt(() => S.change('updateWord', { key: S.wordKey(entry), changes: { translation: alt } })))) return;
+            if (isSaved && !(await attempt(() => S.change('updateWord', { key: S.wordKey(entry), changes: { translation: alt, targetLanguage: targetLang } })))) return;
             chosen = alt;
             trans.textContent = alt;
             alts.querySelectorAll('.alt').forEach((x) => x.classList.toggle('on', x === b));
@@ -827,6 +840,8 @@
           const text = sel && !sel.isCollapsed ? sel.toString().replace(/\s+/g, ' ').trim() : '';
           if (text && text.length <= 300) {
             const range = sel.getRangeAt(0).cloneRange();
+            const part = readingPart(range.startContainer);
+            if (!part || part !== readingPart(range.endContainer)) return;
             sel.removeAllRanges();
             translateAt(text, range);
           }

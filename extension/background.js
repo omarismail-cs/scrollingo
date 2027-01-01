@@ -50,7 +50,8 @@ let onIcons = null;
 
 /** The toolbar icon with a small yellow dot in the corner, for tabs where Scrollingo is on. */
 function iconsWithDot() {
-  onIcons ??= Promise.all(
+  if (onIcons) return onIcons;
+  onIcons = Promise.all(
     ICON_SIZES.map(async (size) => {
       const bitmap = await createImageBitmap(await (await fetch(chrome.runtime.getURL(ICON_PATHS[size]))).blob());
       const ctx = new OffscreenCanvas(size, size).getContext('2d');
@@ -66,6 +67,7 @@ function iconsWithDot() {
       return [size, ctx.getImageData(0, 0, size, size)];
     })
   ).then(Object.fromEntries);
+  onIcons.catch(() => (onIcons = null)); // try again next time
   return onIcons;
 }
 
@@ -163,6 +165,10 @@ const CHANGES = {
 
 // ── Translation ──────────────────────────────────────────────────────────────
 
+// A service that hangs counts as failed, so the next one gets its turn.
+const TRANSLATE_TIMEOUT = 6000;
+const AZURE_TIMEOUT = 10000;
+
 async function translate(text, targetLang, sourceLang) {
   const errors = [];
   for (const provider of [google, myMemory]) {
@@ -178,7 +184,9 @@ async function translate(text, targetLang, sourceLang) {
 
 async function google(text, targetLang, sourceLang) {
   const params = new URLSearchParams({ client: 'gtx', sl: sourceLang, tl: targetLang, q: text });
-  const res = await fetch(`https://translate.googleapis.com/translate_a/single?${params}&dt=t&dt=bd`);
+  const res = await fetch(`https://translate.googleapis.com/translate_a/single?${params}&dt=t&dt=bd`, {
+    signal: AbortSignal.timeout(TRANSLATE_TIMEOUT),
+  });
   if (!res.ok) throw new Error(`google: HTTP ${res.status}`);
   const data = await res.json();
   const translation = (data?.[0] || []).map((s) => (typeof s?.[0] === 'string' ? s[0] : '')).join('').trim();
@@ -200,7 +208,7 @@ async function google(text, targetLang, sourceLang) {
 async function myMemory(text, targetLang, sourceLang) {
   const pair = `${sourceLang === 'auto' ? 'Autodetect' : sourceLang}|${targetLang}`;
   const params = new URLSearchParams({ q: text, langpair: pair });
-  const res = await fetch(`https://api.mymemory.translated.net/get?${params}`);
+  const res = await fetch(`https://api.mymemory.translated.net/get?${params}`, { signal: AbortSignal.timeout(TRANSLATE_TIMEOUT) });
   if (!res.ok) throw new Error(`mymemory: HTTP ${res.status}`);
   const data = await res.json();
   if (Number(data.responseStatus) !== 200) throw new Error(`mymemory: ${data.responseDetails || 'failed'}`);
@@ -233,7 +241,10 @@ async function azureVoices(lang) {
   if (voiceList?.id !== id) {
     let res;
     try {
-      res = await fetch(`${AZURE_TTS(region)}/voices/list`, { headers: { 'Ocp-Apim-Subscription-Key': key } });
+      res = await fetch(`${AZURE_TTS(region)}/voices/list`, {
+        headers: { 'Ocp-Apim-Subscription-Key': key },
+        signal: AbortSignal.timeout(AZURE_TIMEOUT),
+      });
     } catch {
       throw new Error('Couldn’t reach Azure. Check the region.');
     }
@@ -261,6 +272,7 @@ async function azureSpeak(text, lang, voice) {
   const locale = voice.split('-').slice(0, 2).join('-');
   const res = await fetch(`${AZURE_TTS(region)}/v1`, {
     method: 'POST',
+    signal: AbortSignal.timeout(AZURE_TIMEOUT),
     headers: {
       'Ocp-Apim-Subscription-Key': key,
       'Content-Type': 'application/ssml+xml',

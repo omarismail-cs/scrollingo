@@ -1,11 +1,11 @@
 /* Painted with the CSS Custom Highlight API, so page text is never modified. */
 ::highlight(scrollingo-hover) {
-  background-color: rgba(25, 28, 46, 0.08);
+  background-color: rgba(128, 128, 128, 0.25); /* shows on light and dark pages */
 }
 /* Words already in your list, like a highlighter pen */
 ::highlight(scrollingo-saved) {
   background-color: #fff4b0;
-  color: inherit;
+  color: #191c2e; /* the page's own text may be white */
 }
 ::highlight(scrollingo-active) {
   background-color: #ffe14d;

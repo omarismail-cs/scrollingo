@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Scrollingo",
-  "version": "2.2.0",
+  "version": "2.3.0",
   "description": "Click any word on any website to translate it. Every word you look up becomes a flashcard.",
   "icons": {
     "16": "icons/icon16.png",

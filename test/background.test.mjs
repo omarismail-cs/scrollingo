@@ -43,7 +43,8 @@ function start(data = {}) {
   };
   const global = {};
   new Function('globalThis', 'chrome', source('shared.js'))(global, chrome);
-  new Function('importScripts', 'SCROLLINGO', 'chrome', source('background.js'))(() => {}, global.SCROLLINGO, chrome);
+  new Function('importScripts', 'SCROLLINGO', 'chrome', 'fetch', source('background.js'))(
+    () => {}, global.SCROLLINGO, chrome, (...args) => state.fetch(...args));
   state.on = on;
   state.send = (msg, sender = {}) => new Promise((resolve, reject) => {
     // Chrome drops a late answer unless the listener returned true.
@@ -90,6 +91,20 @@ test('a failed write is reported and does not block later changes', async () => 
   assert.equal(first.error, 'disk full');
   assert.equal(second.ok, true);
   assert.deepEqual(app.data.savedWords.map((w) => w.word), ['dos']);
+});
+
+test('the backup service is used when Google fails or hangs', async () => {
+  const app = start();
+  const signals = [];
+  app.fetch = async (url, { signal }) => {
+    signals.push(signal);
+    if (url.includes('googleapis')) throw new DOMException('timed out', 'TimeoutError');
+    return Response.json({ responseStatus: 200, responseData: { translatedText: 'dog' } });
+  };
+  const res = await app.send({ action: 'translate', text: 'perro', targetLang: 'en', sourceLang: 'es' });
+  assert.equal(res.translation, 'dog');
+  assert.equal(signals.length, 2);
+  assert.ok(signals.every((s) => s instanceof AbortSignal));
 });
 
 test('texts can be added to and removed from the library', async () => {
